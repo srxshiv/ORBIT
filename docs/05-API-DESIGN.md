@@ -1,0 +1,131 @@
+# 05 — API design
+
+> **Status:** Designed in Phase 0. No endpoint exists yet. Endpoint lists are the intended surface per phase and will be confirmed as each is built. **Last updated:** 2026-12-21
+
+## 1. Style
+
+- REST over JSON, versioned under `/api/v1`.
+- The browser calls the API on the same origin as the web app (`/api/*` is forwarded to NestJS). No cross-origin requests.
+- Request and response shapes are Zod schemas in `packages/contracts`. The server validates every input against them; the client uses the same schemas for types and forms.
+- The assistant streams over server-sent events (SSE).
+
+Why REST and not tRPC or GraphQL: REST endpoints map one-to-one onto domain operations, which also become assistant tools and MCP tools. They can be exercised with `curl`, documented with OpenAPI, and consumed by a non-TypeScript client later. See ADR-002.
+
+## 2. Conventions
+
+| Topic | Convention |
+|---|---|
+| Authentication | Session cookie `orbit_session`: HttpOnly, Secure in production, SameSite=Lax. |
+| CSRF | State-changing requests must be JSON and must carry an `Origin` matching the app. SameSite=Lax is the first line; the origin check is the second. |
+| Identifiers | UUIDs in paths. An identifier that belongs to another user returns 404, not 403, so existence is not revealed. |
+| Dates | Calendar dates as `YYYY-MM-DD`; instants as ISO 8601 UTC. |
+| Lists | Cursor pagination: `?limit=50&cursor=…` returning `{ items, nextCursor }`. |
+| Partial update | `PATCH` with only the changed fields. |
+| Actions | Verbs that are not plain updates are sub-resources: `POST /tasks/:id/complete`, `POST /tasks/:id/defer`. Each maps to one service method and one activity type. |
+| Idempotency | Creation and action endpoints accept an `Idempotency-Key` header. The assistant always sends one. |
+| Rate limits | Per session and per IP; stricter on authentication and assistant endpoints. 429 with `Retry-After`. |
+
+## 3. Errors
+
+Errors use the problem-details shape (RFC 9457), content type `application/problem+json`:
+
+```json
+{
+  "type": "https://orbit.app/problems/validation",
+  "title": "Validation failed",
+  "status": 422,
+  "code": "validation_failed",
+  "detail": "due_on must be a date",
+  "errors": [{ "path": "due_on", "message": "Invalid date" }],
+  "requestId": "…"
+}
+```
+
+| Status | Used for |
+|---|---|
+| 400 | Malformed request |
+| 401 | No valid session |
+| 404 | Not found, or not yours |
+| 409 | Conflict (stale update, duplicate) |
+| 422 | Validation failed |
+| 429 | Rate limited |
+| 500 | Unexpected; detail is logged, not returned |
+
+`code` is a stable machine-readable string. The same codes are returned to the assistant when a tool fails, so the model can react sensibly.
+
+## 4. Resources by phase
+
+### Phase 1
+
+| Method and path | Purpose |
+|---|---|
+| `POST /auth/sign-up` | Create account and session |
+| `POST /auth/sign-in` | Create session |
+| `POST /auth/sign-out` | Revoke current session |
+| `GET /me` | Current user and settings |
+| `PATCH /me` | Update profile (name, timezone) |
+| `PATCH /me/settings` | Update settings |
+| `GET /me/sessions`, `DELETE /me/sessions/:id` | List and revoke sessions |
+| `GET /health` | Liveness and database check |
+| `GET /today` | Dashboard summary (grows in Phase 2) |
+
+### Phase 2
+
+| Resource | Endpoints |
+|---|---|
+| Goals | `GET/POST /goals`, `GET/PATCH/DELETE /goals/:id`, `POST /goals/:id/restore` |
+| Projects | Same pattern, plus `GET /goals/:id/projects` |
+| Milestones | `GET/POST /projects/:id/milestones`, `PATCH/DELETE /milestones/:id`, `POST /milestones/:id/complete` |
+| Tasks | `GET/POST /tasks` with filters, `GET/PATCH/DELETE /tasks/:id`, `POST /tasks/:id/complete`, `/reopen`, `/defer`, `/restore` |
+| Events | `GET /events?from=&to=`, `POST /events`, `PATCH/DELETE /events/:id` |
+| Daily plan | `GET /plans/:date`, `POST /plans/:date/generate`, `POST /plans/:date/accept`, `PATCH /plans/:date/items` (reorder, add, remove) |
+| Activity | `GET /activity` |
+| Progress | `GET /stats/summary?from=&to=`, `GET /goals/:id/progress` |
+
+### Phase 3
+
+| Method and path | Purpose |
+|---|---|
+| `GET/POST /conversations`, `GET /conversations/:id` | Conversations and their messages |
+| `POST /conversations/:id/messages` | Send a message; the response is an SSE stream of the assistant's run |
+| `GET /runs/:id` | Run status and steps (for reconnecting and for the "what I did" view) |
+| `POST /runs/:id/cancel` | Stop a run |
+| `GET /approvals?status=pending` | Pending approvals |
+| `POST /approvals/:id/decision` | Approve or reject; resumes the run |
+
+### Later phases
+
+Phase 4 adds check-in endpoints. Phase 5 adds `/memories` (list, edit, confirm, delete). Phase 6 adds `/notifications` (list, read, snooze, dismiss) and preferences. Phase 7 adds `/integrations` (connect, callback, disconnect, health) and webhook receivers. Phase 9 adds `/me/export` and `DELETE /me`.
+
+## 5. Assistant stream
+
+`POST /conversations/:id/messages` responds with `text/event-stream`. Each event has a type and a JSON payload validated by a contract schema:
+
+| Event | Payload | Meaning |
+|---|---|---|
+| `run.started` | `runId` | The run exists and is persisted |
+| `text.delta` | `text` | A piece of assistant prose |
+| `tool.started` | `stepId`, `toolName`, `label` | A tool is running; `label` is a human-readable description |
+| `tool.finished` | `stepId`, `ok` | The tool finished |
+| `block.added` | `block` | A structured block to render (see `06` §6) |
+| `approval.required` | `approvalId`, `summary` | The run is paused |
+| `run.completed` | `messageId`, `usage` | The assistant message is stored |
+| `run.failed` | `code`, `message` | The run failed; the user sees a clear error |
+
+The stream is a view of a persisted run. If the connection drops, the client calls `GET /runs/:id` to catch up. The run does not depend on the connection staying open.
+
+## 6. Relationship to assistant tools and MCP
+
+Each write endpoint and each assistant tool is a thin adapter over the same service method with the same contract schema:
+
+```
+POST /tasks              ─┐
+assistant tool create_task ─┼─►  TasksService.create(ctx, input)
+MCP tool orbit.create_task ─┘
+```
+
+The adapter differs (HTTP status codes versus tool results); validation, permissions and side effects are shared.
+
+## 7. Documentation
+
+An OpenAPI document is generated from the contract schemas once the Phase 2 surface is stable. Until then the contracts package and this file are the reference.

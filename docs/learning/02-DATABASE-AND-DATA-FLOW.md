@@ -1,0 +1,117 @@
+# Learning 02 — Database and data flow
+
+> **Status:** Concept primer written in Phase 0. Nothing is implemented. File references and worked examples are added in Phases 1 and 2. **Last updated:** 2026-12-21
+
+The design this guide explains is in `04-DATABASE-DESIGN.md`.
+
+---
+
+## 1. Source of truth
+
+**What it is.** The one place that is authoritative for a fact. Everything else that shows the fact is a copy or a view.
+
+**Why ORBIT needs it.** An AI product has an extra candidate for "where facts come from": the model. If the assistant says a task is due Friday and the database says Thursday, one of them has to be right by definition. In ORBIT it is always the database.
+
+**How it works in practice.** The model never answers questions about personal data from its own text. It requests a tool, the tool reads rows, and the answer is built from those rows. Interfaces render records fetched from the API, not text the model wrote.
+
+**What can go wrong.** A cache, a denormalised column or a model's paraphrase quietly becoming a second source of truth.
+
+---
+
+## 2. State and history
+
+**What it is.** *State* is how things are now (this task is done). *History* is what happened (this task was created on the 3rd, deferred on the 5th and the 8th, completed on the 10th).
+
+**Why ORBIT needs it.** Questions such as "what have I been putting off?" and "did I do what I planned last week?" cannot be answered from current state. A finished task looks the same whether it was done on time or after six deferrals.
+
+**How it works.** State tables are updated in place. An append-only `activity_events` table receives one row for every meaningful change, written in the same transaction as the change. Nothing in it is ever updated or deleted.
+
+**In ORBIT (planned, Phase 2).** The `activity` module.
+
+**Alternatives.** *Event sourcing* makes the history the source of truth and derives state from it. It is powerful and considerably more complex. ORBIT keeps state as the source of truth and history as a record beside it.
+
+**Trade-offs.** Two writes per change. History can be incomplete if a code path forgets to record. The guard is that all changes go through services, which do both.
+
+---
+
+## 3. Derived versus stored values
+
+**What it is.** A derived value is calculated from other data when needed: a project's progress from its milestones. A stored value is saved in a column.
+
+**Why it matters.** A stored percentage must be updated every time anything it depends on changes. Miss one path and the number is wrong forever, silently. A computed value cannot disagree with its inputs.
+
+**In ORBIT.** Progress and statistics are computed on read. The one deliberate stored counter is `tasks.deferral_count`, kept for cheap filtering, with the history table as the authority.
+
+**Trade-offs.** Computing costs query time. At ORBIT's scale that cost is negligible; if it ever is not, add a cache with a clear invalidation rule.
+
+---
+
+## 4. Instants, dates and times of day
+
+**What it is.** Three different kinds of "time" that are routinely confused:
+
+- An **instant** is a point on the universal timeline: the moment a meeting starts.
+- A **calendar date** is a day as written on a calendar: a deadline of 15 January.
+- A **time of day** is a wall-clock reading: 07:30.
+
+**Why ORBIT needs it.** A planning product is mostly about time. If a deadline is stored as an instant at midnight UTC, a user west of Greenwich sees it as the previous day. That class of bug is common and destroys trust.
+
+**How it works.**
+
+- Instants are stored as `timestamptz` (PostgreSQL keeps them in UTC) and converted to the user's timezone for display.
+- Dates are stored as `date` and never converted.
+- Times of day are stored as local times and interpreted in the user's timezone when needed.
+- The user's timezone is an IANA name such as `Asia/Kolkata`, not an offset, because offsets change with daylight saving.
+- "Today" is calculated on the server: current instant, converted to the user's zone, truncated to a date.
+
+**In ORBIT (planned).** `04-DATABASE-DESIGN.md` §3. Code that needs the current time receives a clock object, so tests can set it.
+
+**What can go wrong.** Days that are 23 or 25 hours long at daylight-saving changes. A "daily" job that runs twice or not at all on those days. Trusting the browser's clock. Asking a model to work out a date.
+
+---
+
+## 5. Multi-tenancy and isolation
+
+**What it is.** Many users' data in the same tables, with a guarantee that each sees only their own.
+
+**How it works.** Every user-owned table has a `user_id` column. Every query includes it. ORBIT repeats `user_id` on child tables even when it could be reached through a join, so that a single-table query is always safe on its own.
+
+**In ORBIT (planned, Phase 1).** Services receive the user in an explicit context. For each resource, an automated test creates data as one user and attempts every operation as another.
+
+**Alternatives.** *Row-level security*: the database itself refuses rows that do not belong to the current user. A strong second layer, planned for evaluation in Phase 9. A database or schema per user: strong isolation, heavy operations.
+
+**What can go wrong.** One query without the filter. An identifier taken from request input and used without checking ownership.
+
+---
+
+## 6. Soft delete
+
+**What it is.** Marking a row as deleted (a `deleted_at` timestamp) instead of removing it.
+
+**Why ORBIT needs it.** Undo. This matters more when an assistant can delete things on your behalf.
+
+**Trade-offs.** Every normal query must exclude deleted rows, and unique constraints need care. Old rows must eventually be purged.
+
+---
+
+## 7. Transactions
+
+**What it is.** A group of database changes that either all happen or none do.
+
+**Why ORBIT needs it.** Completing a task updates the task and writes a history row. If only one happened, state and history would disagree. Later, the idempotency scheme for assistant actions (guide 07) depends on the change and its "this was done" marker being written together.
+
+---
+
+## 8. Migrations
+
+**What it is.** Versioned, ordered scripts that change the database schema, committed with the code that needs them.
+
+**How it works.** You edit the Prisma schema, generate a migration (a SQL file), review it, and apply it. Every environment applies the same files in the same order.
+
+**What can go wrong.** Editing a migration after others have applied it. A migration that locks a large table. Code deployed before its migration, or the reverse.
+
+---
+
+## 9. Identifiers
+
+ORBIT uses UUID version 7: globally unique like any UUID, and beginning with a timestamp so that new rows sort after old ones. That keeps indexes compact and makes identifiers roughly chronological, while revealing nothing countable the way sequential integers do.
