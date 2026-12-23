@@ -1,6 +1,6 @@
 # ADR-005 — Own agent loop on the Messages API behind an LLM port
 
-**Status:** Proposed (2026-12-21, Phase 0)
+**Status:** Accepted (2026-12-22). Proposed in Phase 0 on 2026-12-21.
 
 ## Context
 
@@ -12,7 +12,7 @@ ORBIT's assistant must call tools that act on ORBIT's own database, pause for ap
 - Implement the first adapter with Anthropic's **Messages API** through the official TypeScript SDK.
 - Write the **agent loop ourselves** as a persisted step function (`08-AGENT-EXECUTION-AND-CONTINUITY.md`).
 - Store each model response verbatim and replay it unchanged; the transcript is append-only.
-- Models are selected by role through configuration.
+- **One model for every AI operation initially: `claude-opus-5-5`**, approved by the product owner on 2026-12-22. The identifier lives in one configuration value read only by the `llm` module. No other code names a model. Routing different operations to different models is introduced only when evaluations show a benefit, and then inside the `llm` module.
 
 ## Alternatives considered
 

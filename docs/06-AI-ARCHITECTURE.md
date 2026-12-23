@@ -60,15 +60,13 @@ Internally the application uses its own neutral message format. Each stored assi
 
 **First adapter:** Anthropic's Messages API through the official `@anthropic-ai/sdk`.
 
-**Models** are chosen by role through configuration, so no code names a model:
+**Model.** One model serves every AI operation initially: **Claude Opus 5.5 (`claude-opus-5-5`)**, approved by the product owner on 2026-12-22.
 
-| Role | Used for | Default |
-|---|---|---|
-| `assistant` | The conversational loop | `claude-opus-5-5` |
-| `planner` | Daily plan selection and explanation (Phase 4) | `claude-opus-5-5` |
-| `extractor` | Memory extraction and other background structured tasks (Phase 5) | `claude-opus-5-5` |
+- The identifier is a single configuration value (`ORBIT_LLM_MODEL`), read in exactly one place inside the `llm` module. No other file contains a model identifier; a lint or test check enforces this from Phase 3.
+- Callers ask the port for an *operation* (`assistant`, `planner`, `extractor`), not a model. Today every operation resolves to the same model. This is the seam where routing can be added later without touching callers.
+- Model routing (a different model for some operations) is introduced only after evaluations give evidence that it helps, and is recorded in an ADR.
 
-Every role defaults to the current Opus model. Using a cheaper model for a role (for example Sonnet 5.5 or Haiku 5.5 for background extraction) is a cost decision for the product owner, taken with evaluation results in hand, not a default. Reference prices per million tokens at the time of writing: Opus 5.5 $4 input / $20 output, Sonnet 5.5 $2 / $10, Haiku 5.5 $0.10 / $0.50. Check current prices before relying on these.
+Reference price per million tokens at the time of writing: $4 input, $20 output. Check current prices before relying on this.
 
 **Provider facts that shape the design** (from the Claude API reference, to be re-checked when Phase 3 starts):
 

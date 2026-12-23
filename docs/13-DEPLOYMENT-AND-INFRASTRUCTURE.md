@@ -1,6 +1,6 @@
 # 13 — Deployment and infrastructure
 
-> **Status:** Design sketch from Phase 0. Nothing is deployed and no infrastructure code exists. Local setup is built in Phase 1, CI in Phase 1, production deployment in Phase 9. **Last updated:** 2026-12-21
+> **Status:** Partial. Local setup, database scripts, `docker-compose.yml` and the CI workflow file exist. The CI workflow has not run on GitHub yet (there is no remote). Nothing is deployed; production is Phase 9. **Last updated:** 2026-12-22
 
 ## 1. Local development
 
@@ -12,7 +12,18 @@ The development machine has 8 GB of RAM and a native PostgreSQL 18 already runni
 | 4 | Redis | `brew install redis` and run as a service |
 | 5 | pgvector | `brew install pgvector`, then `CREATE EXTENSION vector` in a migration |
 
-A `docker-compose.yml` providing PostgreSQL with pgvector and Redis is kept in the repository as the reproducible alternative for other machines and for CI. Using it is optional locally. See ADR-008.
+A `docker-compose.yml` providing PostgreSQL is kept in the repository as the reproducible alternative for other machines and for CI; Redis and pgvector are added to it in their phases. Using it is optional locally. See ADR-008.
+
+The runtime is Node.js 24 LTS, pinned in `.nvmrc` (ADR-009).
+
+Database scripts, run from the repository root:
+
+| Script | Does |
+|---|---|
+| `pnpm db:setup` | Creates the `orbit_dev` and `orbit_test` databases if they do not exist |
+| `pnpm db:migrate` | Applies migrations to the development database and regenerates the Prisma client |
+| `pnpm db:seed` | Loads development seed data |
+| `pnpm db:reset` | Drops and recreates the ORBIT development database, then migrates and seeds. Touches only ORBIT's databases. |
 
 Planned processes in development:
 
@@ -22,7 +33,9 @@ Planned processes in development:
 | API (NestJS) | 4000 | Phase 1 |
 | Worker (NestJS, worker entry point) | none | Phase 4 |
 
-Exact setup and run commands are written into `progress/HANDOFF.md` and the root `README.md` in Phase 1, once they exist and have been run.
+Setup and run commands are in the root `README.md`; they were executed on this machine on 2026-12-22.
+
+`API_INTERNAL_URL` is fixed into the web application when it is **built** (Next.js evaluates `rewrites()` at build time; verified on 2026-12-22). Set it when building, or route `/api/*` to the API in the reverse proxy.
 
 ## 2. Configuration
 
@@ -31,10 +44,11 @@ Environment variables, validated at start-up. Planned names:
 | Variable | Used by | From |
 |---|---|---|
 | `DATABASE_URL` | API, worker | Phase 1 |
-| `SESSION_SECRET` or equivalent cookie-signing settings | API | Phase 1 |
-| `APP_URL`, `API_URL` | Web, API | Phase 1 |
+| `BETTER_AUTH_SECRET` (signs session cookies; at least 32 characters) | API | Phase 1 |
+| `APP_URL` (the web origin the browser uses; also the trusted origin) | API | Phase 1 |
+| `API_INTERNAL_URL` (where the web server reaches the API) | Web | Phase 1 |
 | `ANTHROPIC_API_KEY` (or a signed-in `ant` profile locally) | API, worker | Phase 3 |
-| `ORBIT_MODEL_ASSISTANT`, `ORBIT_MODEL_PLANNER`, `ORBIT_MODEL_EXTRACTOR` | API, worker | Phase 3 onward |
+| `ORBIT_LLM_MODEL` (one model for all AI operations; default `claude-opus-5-5`) | API, worker | Phase 3 |
 | `REDIS_URL` | API, worker | Phase 4 |
 | Embedding provider key | API, worker | Phase 5 |
 | `CREDENTIALS_ENCRYPTION_KEY` | API, worker | Phase 7 |
@@ -43,6 +57,8 @@ Environment variables, validated at start-up. Planned names:
 `.env` is untracked. `.env.example` is committed with names and safe placeholders.
 
 ## 3. Continuous integration (Phase 1)
+
+The workflow is `.github/workflows/ci.yml`. **It has been written but has never run**, because the repository has no GitHub remote yet; expect to fix small things on its first run. Every step it performs was run successfully on the development machine.
 
 GitHub Actions on every push and pull request:
 

@@ -1,6 +1,6 @@
 # Learning 01 — System fundamentals
 
-> **Status:** Concepts written in Phase 0. "In ORBIT" sections describe the plan; file references are added in Phase 1. **Last updated:** 2026-12-21
+> **Status:** Implemented in Phase 1 except the worker process (§3, Phase 4). File references point at real code. **Last updated:** 2026-12-22
 
 This guide covers the non-AI foundations that the AI parts depend on.
 
@@ -14,7 +14,7 @@ This guide covers the non-AI foundations that the AI parts depend on.
 
 **How it works.** A `pnpm-workspace.yaml` file lists folders that contain packages. `pnpm install` at the root installs everything and creates links between local packages. A package refers to a sibling with a `workspace:` version.
 
-**In ORBIT (planned, Phase 1).** `apps/web`, `apps/api`, `packages/contracts`. Files: none yet.
+**In ORBIT.** `apps/web`, `apps/api`, `packages/contracts`. Files: `pnpm-workspace.yaml`, the root `package.json` (scripts that run across packages), and each package's own `package.json`. The web app and the API depend on the contracts package as `"@orbit/contracts": "workspace:*"`. The contracts package is compiled to `dist/` by `tsc`, and `pnpm dev` keeps it compiling in watch mode.
 
 **Alternatives.** Separate repositories; a single Next.js application doing everything.
 
@@ -32,7 +32,7 @@ This guide covers the non-AI foundations that the AI parts depend on.
 
 **How it works.** In NestJS a module declares what it provides and what it exports. Another module can use only what was exported. Dependency injection wires instances together. The rule ORBIT adds: a module never queries another module's tables; it calls that module's service.
 
-**In ORBIT (planned).** The module table in `03-SYSTEM-ARCHITECTURE.md` §4. Files: none yet.
+**In ORBIT.** `apps/api/src/app.module.ts` lists the modules. Each lives in `apps/api/src/modules/<name>/` with a `<name>.module.ts` that declares what it exports: for example `identity.module.ts` exports `UsersService` and `SettingsService`, and `today.module.ts` imports `IdentityModule` to use them. Cross-cutting pieces are in `apps/api/src/platform/`.
 
 **Alternatives.** Microservices; an unstructured monolith.
 
@@ -70,7 +70,17 @@ This guide covers the non-AI foundations that the AI parts depend on.
 4. The service applies business rules and reads or writes the database, always filtering by `userId`.
 5. An *exception filter* turns any error into the standard error response.
 
-**In ORBIT (planned, Phase 1).** Every service method that touches user data has the context as its first parameter. A tool handler and a job processor build the same context from a run or a job.
+**In ORBIT.** Follow one request, `PATCH /api/v1/me`, through the files:
+
+1. `platform/http/request-id.middleware.ts` gives the request an identifier.
+2. The authentication guard (registered by `modules/identity/identity.module.ts`) validates the session cookie and attaches the session to the request, or rejects with 401.
+3. `platform/http/origin.guard.ts` rejects a state-changing request that did not come from the application.
+4. `platform/http/zod.pipe.ts` validates the body against `updateProfileSchema` from the contracts package.
+5. `modules/identity/me.controller.ts` receives `@Ctx() ctx` (built by `modules/identity/ctx.decorator.ts` from the verified session only) and calls `UsersService.updateProfile(ctx, input)`.
+6. `modules/identity/users.service.ts` updates the row `where: { id: ctx.userId }` and records an audit entry.
+7. Any error on the way is turned into the standard response by `platform/http/problem.filter.ts`.
+
+The context type is `platform/context.ts`. From Phase 3 a tool handler, and from Phase 4 a job processor, will build the same context from a run or a job.
 
 **Alternatives.** Request-scoped injection of the current user; async-local storage. Both hide the dependency.
 
@@ -88,7 +98,7 @@ This guide covers the non-AI foundations that the AI parts depend on.
 
 **How it works.** A schema describes a shape. Parsing unknown data with it either returns typed data or a list of problems. The same schema can be converted to JSON Schema, the format model providers use to describe a tool's input.
 
-**In ORBIT (planned).** One schema per operation in `packages/contracts`, used by the API for validation, by the web app for types and forms, and from Phase 3 as the tool's input definition. One definition, three uses, no drift.
+**In ORBIT.** `packages/contracts/src/` holds one schema per operation. Example: `updateSettingsSchema` in `settings.ts` is used by the API (`me.controller.ts`, through `ZodPipe`), by the web app for types (`lib/me.tsx`) and response checking (`lib/api.ts` validates every response against a schema), and `signUpSchema` validates the sign-up form before any request (`components/auth-form.tsx`). From Phase 3 the same schemas define assistant tool inputs. One definition, several uses, no drift.
 
 **Alternatives.** Class-based validation on the server only; tRPC; code generation from an OpenAPI file.
 
@@ -112,13 +122,18 @@ This guide covers the non-AI foundations that the AI parts depend on.
 4. On each request the server hashes the cookie value, finds the session, checks it has not expired or been revoked, and knows the user.
 5. Sign-out marks the session revoked. It stops working immediately.
 
-**Passwords** are stored as Argon2id hashes: a deliberately slow, memory-hard function, so a stolen database cannot be turned back into passwords cheaply.
+**Passwords** are never stored. What is stored is the output of a deliberately slow, memory-hard hash function (Argon2id and scrypt are the usual choices), so a stolen database cannot be turned back into passwords cheaply.
 
-**Why hash the session token too.** If the database leaks, raw tokens would let an attacker impersonate users at once. Hashes do not.
+**Protecting stored tokens.** If the database leaks, raw tokens could let an attacker impersonate users. Two defences exist: store only a hash of the token, or require the cookie to carry a signature the attacker cannot produce.
 
-**In ORBIT (planned, Phase 1).** `identity` module; see `10-SECURITY-AND-PERMISSIONS.md` §2 and ADR-004.
+**In ORBIT.** ORBIT does not write this machinery itself. It uses the Better Auth library, running inside the API, which implements the steps above with two differences worth understanding:
 
-**Alternatives.** JSON Web Tokens: signed tokens the server can verify without a database lookup. They cannot be revoked before they expire without adding a lookup back, which is why they need short lifetimes and a refresh mechanism. Hosted identity services. Authentication libraries.
+- Passwords are hashed with scrypt, another deliberately slow, memory-hard function.
+- The session token is stored as issued, and the cookie carries the token plus a *signature* computed with a server secret. The server rejects any cookie whose signature does not match. A copied database therefore does not give an attacker working cookies, as long as the secret is not copied too.
+
+What ORBIT adds: a guard that runs on every route, a request context built only from the verified session, and an origin check on its own routes. See `10-SECURITY-AND-PERMISSIONS.md` §2 and ADR-004, which records the spike that verified this behaviour.
+
+**Alternatives.** Writing sessions by hand (simple, but you own every security detail). JSON Web Tokens: signed tokens the server can verify without a database lookup. They cannot be revoked before they expire without adding a lookup back, which is why they need short lifetimes and a refresh mechanism. Hosted identity services.
 
 **Trade-offs.** One database read per request, in exchange for instant revocation and simplicity.
 
@@ -134,7 +149,7 @@ This guide covers the non-AI foundations that the AI parts depend on.
 
 **How it works.** The browser only ever talks to the web app's origin. Requests whose path starts with `/api` are passed through to the API server-side. In development the Next.js server does the forwarding; in production a reverse proxy routes by path.
 
-**In ORBIT (planned, Phase 1).** ADR-002.
+**In ORBIT.** `apps/web/next.config.ts` (`rewrites`) forwards `/api/:path*` to the API. ADR-002 has the reasoning; ADR-010 records that the destination is fixed when the web app is built.
 
 **Trade-offs.** One more hop in development. No CORS, no cross-site cookies.
 
@@ -150,6 +165,20 @@ This guide covers the non-AI foundations that the AI parts depend on.
 
 **How it works.** Each piece of server data has a cache key. A mutation updates the cached value at once, sends the request, and on failure restores the previous value and shows an error. On success it marks related keys stale so they refetch.
 
-**In ORBIT (planned, Phase 2).** `03-SYSTEM-ARCHITECTURE.md` §6.
+**In ORBIT.** `apps/web/src/app/providers.tsx` creates the query client; `apps/web/src/lib/me.tsx` shows the pattern: `useMe()` reads the current user from the cache (seeded by the server so there is no loading flash), and `useUpdateSettings()` writes the server's answer back into the cache. Optimistic updates for checklist actions arrive with tasks in Phase 2.
 
 **What can go wrong.** Forgetting to invalidate related data (the task is ticked but the project's progress is stale). Optimistic state that hides a real failure.
+
+---
+
+## 9. Server rendering and the session gate
+
+**What it is.** Next.js renders pages on the server. With *Cache Components* (on by default in the version ORBIT uses), a page is split in two: a static shell that can be prepared ahead of time, and parts that depend on the current request, which must sit inside a `<Suspense>` boundary and are streamed in when ready.
+
+**Why ORBIT needs to know this.** Whether someone is signed in depends on a cookie, which is request data. So the check cannot be part of the static shell.
+
+**How it works in ORBIT.** `apps/web/src/app/(app)/layout.tsx` returns a skeleton at once and, inside a Suspense boundary, an async component that calls `getMe()` from `apps/web/src/lib/server/session.ts`. That function forwards the browser's cookie to the API and returns what the API says. If there is no session, the component redirects to sign-in; if there is no timezone yet, to onboarding; otherwise it renders the shell with the user's data.
+
+**The point that matters most.** This gate decides where to send the browser. It does not protect anything. The API checks the session on every request on its own, so a person who bypassed the web application entirely would still get nothing. Security lives in one place, and it is the backend.
+
+**Alternatives and what can go wrong.** See ADR-010, including the surprises met while building it.

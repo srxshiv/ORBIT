@@ -1,6 +1,6 @@
 # 14 — Development roadmap
 
-> **Status:** Written in Phase 0. The phase order below is a proposal awaiting the product owner's review (see ADR-007). **Last updated:** 2026-12-21
+> **Status:** Phase 0 approved by the product owner on 2026-12-22, including the phase order (ADR-007). Phase 1 is built and awaiting review; see `progress/STATUS.md`. **Last updated:** 2026-12-22
 
 ## 1. Order and what changed from the brief
 
@@ -24,7 +24,7 @@
 3. Daily planning is the product's central promise. With this order a usable daily loop exists after Phase 4.
 4. Memory is easier to design well once real conversations and real plans show what is worth remembering.
 
-Persistent conversations move with the assistant into Phase 3. If the product owner prefers memory before planning, Phases 4 and 5 can be swapped at low cost; the assistant must still come before memory.
+Persistent conversations move with the assistant into Phase 3. The product owner approved this order on 2026-12-22.
 
 Other scope adjustments are listed in `01-PRODUCT-REQUIREMENTS.md` §7.
 
@@ -42,11 +42,11 @@ Other scope adjustments are listed in `01-PRODUCT-REQUIREMENTS.md` §7.
 
 Each phase ends with working software, passing tests, updated documentation and a handoff. Exit criteria are in addition to the checklist in `12-TESTING-AND-EVALUATION.md` §5.
 
-### Phase 0 — Discovery and architecture (complete, awaiting review)
+### Phase 0 — Discovery and architecture (complete, approved 2026-12-22)
 
 Delivered: this documentation set. See `progress/STATUS.md`.
 
-### Phase 1 — Application foundation
+### Phase 1 — Application foundation (built 2026-12-22, awaiting review)
 
 **Goal:** a running, authenticated application shell with the design system in place.
 
@@ -161,11 +161,12 @@ Each task ends in a runnable state. Work through them in order.
 
 | # | Task | Done when |
 |---|---|---|
-| 1.1 | Initialise the repository: Git, pnpm workspace, root TypeScript, lint and format configuration, `.gitignore`, `.env.example`, `docker-compose.yml` for optional infrastructure | `pnpm install` succeeds on a clean checkout |
+| 1.0 | Better Auth integration spike (Next.js + NestJS) and ADR-004 update | Done 2026-12-22 |
+| 1.1 | Initialise the workspace: pnpm workspace, pinned Node and pnpm, root TypeScript and format configuration, `.env.example`, `docker-compose.yml` for optional infrastructure | `pnpm install` succeeds on a clean checkout |
 | 1.2 | Scaffold `apps/api` with the NestJS CLI; add validated configuration, structured logging, the standard error format and `GET /api/v1/health` | Health endpoint returns ok and reports database connectivity |
-| 1.3 | Add Prisma; create `orbit_dev` and `orbit_test`; first migration with `users`, `sessions`, `user_settings`, `audit_log` | Migration applies; an integration test reads and writes a user |
+| 1.3 | Add Prisma 7; database setup, migrate, seed and reset scripts; first migration with the Better Auth tables (`users`, `sessions`, `accounts`, `verifications`), `user_settings` and `audit_log` | Scripts work from a clean machine state; migration applies |
 | 1.4 | Create `packages/contracts` with the first schemas (auth, profile, settings) | Both applications import from it |
-| 1.5 | Authentication: sign-up, sign-in, sign-out, session guard, `GET /me`, rate limits, audit events | Integration and isolation tests pass |
+| 1.5 | Authentication with Better Auth inside the `identity` module: global guard, request context from the verified session, origin guard, `GET /me`, audit events | Integration and isolation tests pass |
 | 1.6 | Scaffold `apps/web` with the Next.js CLI; Tailwind; shadcn/ui; `/api` forwarding to the API | A page calls the health endpoint through `/api` |
 | 1.7 | Design tokens, themes, typography; core primitives | A reference page shows tokens and components in both themes |
 | 1.8 | Application shell: sidebar, responsive layout, command bar shell, assistant panel shell | Navigation works at three widths |
@@ -175,7 +176,7 @@ Each task ends in a runnable state. Work through them in order.
 | 1.12 | CI workflow; one Playwright smoke test for Flow 1 | CI passes |
 | 1.13 | Documentation: record installed versions, commands, the Phase 1 log entry, handoff; extend `learning/01` and `learning/02` with the real file references | A new session can set up and run from the documents alone |
 
-Before starting 1.1, the decisions listed in `progress/STATUS.md` need answers.
+All tasks above were completed on 2026-12-22. Evidence for each exit criterion is in `progress/STATUS.md`. One caveat: the CI workflow is written but has not run on GitHub, because there is no remote.
 
 ## 5. Standing risks
 

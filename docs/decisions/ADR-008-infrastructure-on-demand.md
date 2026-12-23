@@ -1,6 +1,6 @@
 # ADR-008 — Infrastructure on demand; native local services
 
-**Status:** Proposed (2026-12-21, Phase 0)
+**Status:** Accepted (2026-12-22). Proposed in Phase 0 on 2026-12-21.
 
 ## Context
 
@@ -22,6 +22,8 @@ The target stack includes Redis, BullMQ, pgvector, Docker, object storage and Op
 2. **BullMQ, not Temporal**, for background processing. Run state is kept in PostgreSQL (`08-AGENT-EXECUTION-AND-CONTINUITY.md`); the queue only decides when code runs. Temporal is reconsidered in Phase 8.
 
 3. **Local development uses native services.** PostgreSQL is already running; Redis and pgvector are installed with Homebrew when their phases arrive. A `docker-compose.yml` is kept for CI and for other machines.
+
+4. **Database scripts.** The repository provides scripts to set up the local databases, apply migrations, seed development data and reset, so that the native setup is as repeatable as the container one (added on acceptance, 2026-12-22).
 
 ## Alternatives considered
 

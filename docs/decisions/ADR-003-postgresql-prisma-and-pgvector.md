@@ -1,6 +1,6 @@
 # ADR-003 — PostgreSQL with Prisma; vectors in the same database
 
-**Status:** Proposed (2026-12-21, Phase 0)
+**Status:** Accepted (2026-12-22). Proposed in Phase 0 on 2026-12-21.
 
 ## Context
 
@@ -27,5 +27,6 @@ ORBIT's data is relational (goals contain projects contain tasks), must be trans
 
 - One backup, one transaction boundary, one place for isolation rules.
 - Vector columns are not first-class in the Prisma schema; the memory module owns that SQL and its tests.
-- The `latest` Prisma release on 2026-12-21 is a release candidate (8.0.0-rc.45). Phase 1 must choose and record a version deliberately.
+- Prisma is pinned to **7.10.1**, the current stable line (ADR-009). Prisma 8 is a release candidate and is not supported by Better Auth's adapter.
+- Prisma 7 generates its client into the source tree and connects through a driver adapter (`@prisma/adapter-pg`). It does not regenerate the client during `migrate dev`, so the project's migrate script runs `prisma generate` as well.
 - If memory volume or retrieval latency ever outgrows this, the memory module's interface is the place to swap the store.

@@ -27,7 +27,7 @@ Decisions:
 - **Real database in integration tests.** Mocks of the database prove little; constraints, transactions and queries are where the bugs are. Tests run against a dedicated `orbit_test` database, cleaned between tests.
 - **Time is injected.** Code that needs "now" receives a clock, so tests can pin the date and the timezone. Planning and "today" logic are tested across midnight, daylight-saving changes and several timezones.
 - **End-to-end tests follow `02-USER-FLOWS.md`.** Each flow becomes one or more Playwright tests when its phase lands, including the listed failure cases.
-- **Test runner.** Use what each framework's CLI scaffolds, and record it here in Phase 1. Fighting framework defaults costs more than a mixed toolchain.
+- **Test runner.** Vitest throughout. NestJS 12 scaffolds Vitest by default for ESM projects (confirmed in the Phase 1 spike), so the API, the contracts package and the web app share one runner.
 
 ## 3. Testing the assistant runtime without a model
 
@@ -98,4 +98,30 @@ A phase is complete when:
 
 ## 6. Commands
 
-To be filled in during Phase 1 with the exact commands for type checking, linting, unit, integration, end-to-end tests and, from Phase 3, evaluations.
+Run from the repository root.
+
+| Command | Runs |
+|---|---|
+| `pnpm lint` | oxlint (API) and ESLint (web) |
+| `pnpm typecheck` | TypeScript for every package |
+| `pnpm format:check` | Prettier |
+| `pnpm test` | Vitest: contracts, web unit tests, API unit and integration tests |
+| `pnpm test:e2e` | Playwright against the test database on ports 3100/4100 |
+| `pnpm --filter @orbit/api test` | API tests only |
+| `pnpm --filter @orbit/web test:e2e:install` | Downloads the browser (once per machine) |
+
+The API integration tests and the end-to-end tests both use `orbit_test`. The integration tests empty its tables before each test; do not run the two suites at the same time.
+
+## 7. What exists (end of Phase 1)
+
+| Suite | Files | Tests | Covers |
+|---|---|---|---|
+| Contracts | `packages/contracts/src/contracts.test.ts` | 9 | Timezone, time-of-day, settings and identity schemas |
+| API unit | `apps/api/src/platform/time.spec.ts`, `config/env.spec.ts` | 7 | Local date across timezones, daylight saving and the date line; environment validation |
+| API integration | `apps/api/test/auth.e2e-spec.ts`, `me.e2e-spec.ts`, `today.e2e-spec.ts` | 24 | Global guard, cookie properties, origin protection, audit, profile and settings, isolation, cascade delete, server-computed today |
+| Web unit | `apps/web/src/lib/timezones.test.ts` | 3 | Timezone formatting, API error shape |
+| End-to-end | `apps/web/e2e/first-run.spec.ts` | 2 | Flow 1 in a real browser, including redirects, validation, theme persistence, command bar, assistant panel, sign-out; wrong-password error |
+
+Test helpers: `apps/api/test/helpers/app.ts` builds the real application with a settable clock, resets the database and signs users up through the real endpoint. `apps/api/test/setup.ts` points the process at the test database and refuses any database whose name does not end in `_test`.
+
+Not yet covered: rate limiting, the session-list interface, visual regression, accessibility checks beyond roles and labels used by the end-to-end test.

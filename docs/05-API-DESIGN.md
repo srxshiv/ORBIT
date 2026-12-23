@@ -1,6 +1,6 @@
 # 05 — API design
 
-> **Status:** Designed in Phase 0. No endpoint exists yet. Endpoint lists are the intended surface per phase and will be confirmed as each is built. **Last updated:** 2026-12-21
+> **Status:** Partial. The Phase 1 endpoints in §4 exist and are tested. Conventions in §2 and §3 are implemented except pagination, idempotency keys and general rate limiting, which arrive with the resources that need them. **Last updated:** 2026-12-22
 
 ## 1. Style
 
@@ -15,8 +15,8 @@ Why REST and not tRPC or GraphQL: REST endpoints map one-to-one onto domain oper
 
 | Topic | Convention |
 |---|---|
-| Authentication | Session cookie `orbit_session`: HttpOnly, Secure in production, SameSite=Lax. |
-| CSRF | State-changing requests must be JSON and must carry an `Origin` matching the app. SameSite=Lax is the first line; the origin check is the second. |
+| Authentication | Better Auth session cookie `orbit.session_token`: signed, HttpOnly, Secure in production, SameSite=Lax. Authentication endpoints live under `/api/auth` (outside `/api/v1`) and are served by Better Auth inside the API. Every other route is authenticated by a global guard unless explicitly marked public. See ADR-004. |
+| CSRF | Better Auth checks `Origin` on its own routes. ORBIT's own state-changing routes are protected by an origin guard: the request must carry an `Origin` equal to the application's and a JSON content type. SameSite=Lax is the first line; the guard is the second. |
 | Identifiers | UUIDs in paths. An identifier that belongs to another user returns 404, not 403, so existence is not revealed. |
 | Dates | Calendar dates as `YYYY-MM-DD`; instants as ISO 8601 UTC. |
 | Lists | Cursor pagination: `?limit=50&cursor=…` returning `{ items, nextCursor }`. |
@@ -59,15 +59,16 @@ Errors use the problem-details shape (RFC 9457), content type `application/probl
 
 | Method and path | Purpose |
 |---|---|
-| `POST /auth/sign-up` | Create account and session |
-| `POST /auth/sign-in` | Create session |
-| `POST /auth/sign-out` | Revoke current session |
+| `POST /api/auth/sign-up/email` | Create account and session (Better Auth) |
+| `POST /api/auth/sign-in/email` | Create session (Better Auth) |
+| `POST /api/auth/sign-out` | Revoke current session (Better Auth) |
+| `GET /api/auth/get-session` | Current session, used by the auth client (Better Auth) |
+| `GET /api/auth/list-sessions`, `POST /api/auth/revoke-session`, `POST /api/auth/revoke-other-sessions` | Session management (Better Auth) |
 | `GET /me` | Current user and settings |
 | `PATCH /me` | Update profile (name, timezone) |
 | `PATCH /me/settings` | Update settings |
-| `GET /me/sessions`, `DELETE /me/sessions/:id` | List and revoke sessions |
-| `GET /health` | Liveness and database check |
-| `GET /today` | Dashboard summary (grows in Phase 2) |
+| `GET /health` | Liveness and database check. The only public route. |
+| `GET /today` | The server's view of today for the user: local date, weekday, time, part of day. Returns 409 `timezone_required` until a timezone is confirmed. Grows in Phase 2. |
 
 ### Phase 2
 

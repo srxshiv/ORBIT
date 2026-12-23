@@ -1,0 +1,27 @@
+{
+  "name": "orbit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ORBIT — an intelligent operating system for your personal life",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=24.15 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @orbit/contracts build && pnpm --parallel --filter @orbit/contracts --filter @orbit/api --filter @orbit/web dev",
+    "build": "pnpm --filter @orbit/contracts build && pnpm --filter @orbit/api build && pnpm --filter @orbit/web build",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:setup": "pnpm --filter @orbit/api db:setup",
+    "db:migrate": "pnpm --filter @orbit/api db:migrate",
+    "db:seed": "pnpm --filter @orbit/api db:seed",
+    "db:reset": "pnpm --filter @orbit/api db:reset",
+    "test:e2e": "pnpm --filter @orbit/contracts build && pnpm --filter @orbit/api build && pnpm --filter @orbit/web test:e2e"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

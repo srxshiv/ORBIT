@@ -1,6 +1,6 @@
 # 03 — System architecture
 
-> **Status:** Designed in Phase 0. No application code exists yet. Sections say which phase introduces each part. **Last updated:** 2026-12-21
+> **Status:** Designed in Phase 0 and approved on 2026-12-22. Being implemented from Phase 1; §11 lists what exists. **Last updated:** 2026-12-22
 
 ## 1. Shape of the system
 
@@ -132,48 +132,59 @@ An assistant request follows the same path into the same service, with the tool 
 | API style | REST + JSON, SSE for streaming | Simple, debuggable, maps onto tools. See ADR-002. |
 | Validation | Zod schemas in `packages/contracts` | One definition for HTTP, forms and AI tools. |
 | Database | PostgreSQL | Relational integrity for personal records; pgvector and full-text search in the same database. See ADR-003. |
-| ORM | Prisma | Readable schema, migrations, typed client. Vector queries use raw SQL in one module. |
-| Auth | Server-side sessions in NestJS | Revocable, simple, owned by the security boundary. See ADR-004. |
+| ORM | Prisma 7 | Readable schema, migrations, typed client. Vector queries use raw SQL in one module. |
+| Runtime | Node.js 24 LTS, TypeScript 6 | Pinned; see ADR-009. |
+| Auth | Better Auth inside NestJS; server-side sessions, signed cookie | Maintained library at the security boundary; verified by a spike. See ADR-004. |
 | Jobs | BullMQ on Redis, from Phase 4 | Scheduled and retried work. See ADR-008. |
 | AI | Own agent loop on the provider's Messages API behind a port | Control over persistence, approvals and provider replacement. See ADR-005. |
 | Integrations | MCP SDK, OAuth 2.0, from Phase 7 | Standard tool protocol; business logic stays independent of it. |
-| Tests | Unit, integration against real Postgres, Playwright end-to-end, AI evaluations | See `12-TESTING-AND-EVALUATION.md`. |
+| Tests | Vitest for unit and integration (against real Postgres), Playwright end-to-end, AI evaluations | See `12-TESTING-AND-EVALUATION.md`. |
 
-### Versions observed on the npm registry on 2026-12-21
+### Versions installed (Phase 1, 2026-12-22)
 
-| Package | Latest | Note |
+Pinned exactly in each `package.json`; the lockfile is committed. The policy is ADR-009.
+
+| Component | Version | Note |
 |---|---|---|
-| `next` | 16.5.3 | |
-| `react` | 19.3.1 | |
-| `@nestjs/core` | 12.7.4 | |
-| `prisma` | 8.0.0-rc.45 | The `latest` tag is a release candidate. Decide deliberately in Phase 1: pin a stable release if one exists, or accept the RC and record it. Requires Node `^22.18`, `^24.11` or `>=26`. |
-| `tailwindcss` | 4.3.5 | |
-| `shadcn` (CLI) | 4.24.1 | |
-| `zod` | 4.6.7 | |
-| `typescript` | 7.1.2 | Check NestJS decorator support under this compiler when scaffolding. |
-| `@tanstack/react-query` | 5.108.9 | |
-| `bullmq` | 6.9.0 | Phase 4 |
-| `@anthropic-ai/sdk` | 1.23.0 | Phase 3 |
-| `@modelcontextprotocol/sdk` | 1.32.3 | Phase 7 |
-| `@playwright/test` | 1.66.1 | |
+| Node.js | 24.24.0 | `.nvmrc`; `engines` requires `>=24.15 <25` |
+| pnpm | 10.33.0 | `packageManager` field, through Corepack |
+| TypeScript | 6.0.3 | Both applications and the contracts package |
+| NestJS | 12.7.4 (CLI 12.0.15) | ESM; scaffolds Vitest and oxlint |
+| Prisma | 7.10.1 | `prisma7.config.ts`, generated client in `src/generated`, `@prisma/adapter-pg` |
+| `pg` | 8.23.1 | |
+| Better Auth | 1.7.31 | With `@thallesp/nestjs-better-auth` 2.8.1 |
+| Zod | 4.6.7 | |
+| Vitest | 4.1.12 (Vite 8.4.5) | API, contracts and web unit tests |
+| oxlint | 1.98.0 | API linting (NestJS default) |
+| Next.js | 16.5.3 | Turbopack, Cache Components enabled |
+| React | 19.3.1 | |
+| Tailwind CSS | 4.3.3 | Through `@tailwindcss/turbopack` |
+| shadcn CLI | 4.24.1 | `base-nova` style on Base UI 1.10.0 |
+| TanStack Query | 5.108.9 | |
+| `next-themes`, `cmdk`, `sonner`, `lucide-react` | 0.4.6, 1.1.1, 2.0.8, 1.94.0 | Added by shadcn components |
+| ESLint | 10.17.0 | Web linting (Next.js default) |
+| Playwright | 1.66.1 | End-to-end tests |
+| Prettier | 3.10.3 | Formatting, whole repository |
 
-> **Warning for whoever implements Phase 1.** Several of these are recent major versions and may be newer than the knowledge of the model doing the work. Scaffold each application with its official CLI, read the generated files and current documentation, and follow the generated defaults (including the default test runner) instead of writing configuration from memory. Record the versions actually installed in this table.
+Not yet installed: BullMQ (Phase 4), the Anthropic SDK (Phase 3), the MCP SDK (Phase 7), Recharts (Phase 2).
 
-## 8. Development environment (this machine, checked 2026-12-21)
+> **For whoever works on this next.** These versions are newer than most models' training data. Each application has its own `AGENTS.md` written by its framework's scaffold (`apps/api/AGENTS.md`, `apps/web/AGENTS.md`) pointing at current documentation; Next.js ships its documentation inside `node_modules/next/dist/docs/`. Read those before writing framework code.
+
+## 8. Development environment (this machine, checked 2026-12-22)
 
 | Item | State |
 |---|---|
-| Hardware | Apple Silicon, 8 GB RAM, about 39 GB free disk |
-| Node.js | 22.20.0 |
-| pnpm | 10.33.0 |
-| PostgreSQL | 18.3 via Homebrew, running, accepting connections on the default socket |
-| pgvector | Not installed (needed in Phase 5: `brew install pgvector`) |
-| Redis | Not installed (needed in Phase 4) |
-| Docker | Installed, daemon not running |
-| Git | 2.46.0; the project folder is not yet a repository |
-| GitHub CLI | Not installed |
+| Hardware | Apple Silicon, 8 GB RAM |
+| Node.js | 24.24.0 through nvm (the machine default remains 22; `nvm use` in the repository selects 24) |
+| pnpm | 10.33.0 through Corepack |
+| PostgreSQL | 18.3 via Homebrew, running; databases `orbit_dev` and `orbit_test` |
+| pgvector | Not installed (Phase 5) |
+| Redis | Not installed (Phase 4) |
+| Docker | Installed, not running, not required |
+| Playwright browser | Chromium headless shell installed in the user cache |
+| Git | Repository on `main`; no remote; GitHub CLI not installed |
 
-With 8 GB of RAM, running Docker Desktop next to two dev servers and an editor is uncomfortable. Local development therefore uses the native PostgreSQL that is already running, and a `docker-compose.yml` is kept as the reproducible alternative and for CI. See ADR-008.
+With 8 GB of RAM, local development uses the native PostgreSQL. A `docker-compose.yml` is kept as the reproducible alternative. See ADR-008.
 
 ## 9. Cross-cutting concerns
 
@@ -186,3 +197,52 @@ With 8 GB of RAM, running Docker Desktop next to two dev servers and an editor i
 ## 10. What is deliberately absent at the start
 
 No Redis, no queue, no vector extension, no containers required, no message bus, no microservices, no GraphQL, no state-management library beyond the query cache, no AI framework. Each is added when a phase needs it, with an ADR.
+
+## 11. What exists (end of Phase 1)
+
+```
+apps/api/src/
+  main.ts                    Starts the HTTP server
+  app.module.ts              Root module
+  app.setup.ts               Settings shared by the server and the tests
+  seed.ts                    Development seed data
+  platform/
+    config/env.ts            Validated environment
+    database/                Prisma client singleton and the injectable Database
+    http/                    Problem format and filter, Zod pipe, origin guard,
+                             request identifier, request logger
+    context.ts               RequestContext { userId, actor }
+    clock.ts                 Injectable clock
+    time.ts                  Instant → local date and time in a timezone
+  modules/
+    identity/                Better Auth, global guard, @Ctx, @Public, /me, settings
+    audit/                   Audit log
+    health/                  GET /health
+    today/                   GET /today
+apps/api/prisma/             Schema and migrations
+apps/api/scripts/            Database scripts; test-database launcher
+apps/api/test/               Integration tests
+
+apps/web/src/
+  app/
+    layout.tsx, providers.tsx, globals.css
+    (auth)/sign-in, (auth)/sign-up
+    onboarding/
+    (app)/layout.tsx         The session gate and the shell
+    (app)/today, calendar, tasks, goals, insights, settings
+  components/
+    ui/                      shadcn/ui components, as generated
+    patterns/                Page header, section, empty state, keyboard hint, native select
+    shell/                   Sidebar, mobile navigation, command bar, assistant panel
+    settings/                Settings sections
+  lib/
+    api.ts                   The API client
+    auth-client.ts           Better Auth browser client
+    me.tsx                   Current user and settings (TanStack Query)
+    server/session.ts        Server-side session lookup through the API
+apps/web/e2e/                Playwright tests
+
+packages/contracts/src/      common, settings, identity, today
+```
+
+Modules from §4 that exist: `platform`, `identity`, `audit`, plus `health` and a first `today`. Everything else in §4 is still design.

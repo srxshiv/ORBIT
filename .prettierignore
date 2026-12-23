@@ -1,0 +1,18 @@
+node_modules
+dist
+.next
+coverage
+test-results
+playwright-report
+pnpm-lock.yaml
+next-env.d.ts
+
+# Generated code
+apps/api/src/generated
+apps/api/prisma/migrations
+# shadcn/ui components are kept as generated so `shadcn add` and upstream diffs stay clean
+apps/web/src/components/ui
+
+# Documentation is hand-formatted
+docs
+*.md

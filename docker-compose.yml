@@ -1,0 +1,33 @@
+# Optional local infrastructure (docs/decisions/ADR-008).
+#
+# The primary local setup is native PostgreSQL. This file is the reproducible
+# alternative for machines without it:
+#
+#   docker compose up -d
+#   # then in apps/api/.env:
+#   #   DATABASE_URL=postgresql://orbit:orbit@localhost:5433/orbit_dev
+#   #   TEST_DATABASE_URL=postgresql://orbit:orbit@localhost:5433/orbit_test
+#   pnpm db:setup && pnpm db:migrate
+#
+# Port 5433 on the host, so it never collides with a native PostgreSQL on 5432.
+# Redis and pgvector are added here in the phases that first need them.
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: orbit
+      POSTGRES_PASSWORD: orbit
+      POSTGRES_DB: orbit_dev
+    ports:
+      - '5433:5432'
+    volumes:
+      - orbit_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U orbit -d orbit_dev']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  orbit_pgdata:

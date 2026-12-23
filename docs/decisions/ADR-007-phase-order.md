@@ -1,6 +1,6 @@
 # ADR-007 — Phase order: assistant, then planning, then memory
 
-**Status:** Proposed (2026-12-21, Phase 0). **Needs the product owner's decision.**
+**Status:** Accepted (2026-12-22). Proposed in Phase 0 on 2026-12-21. The product owner also confirmed that knowledge graphs, multiple agents and Temporal stay deferred until justified.
 
 ## Context
 

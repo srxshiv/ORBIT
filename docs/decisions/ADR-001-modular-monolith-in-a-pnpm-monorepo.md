@@ -1,6 +1,6 @@
 # ADR-001 — Modular monolith in a pnpm monorepo
 
-**Status:** Proposed (2026-12-21, Phase 0)
+**Status:** Accepted (2026-12-22). Proposed in Phase 0 on 2026-12-21.
 
 ## Context
 

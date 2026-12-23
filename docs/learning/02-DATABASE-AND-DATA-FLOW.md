@@ -1,6 +1,6 @@
 # Learning 02 — Database and data flow
 
-> **Status:** Concept primer written in Phase 0. Nothing is implemented. File references and worked examples are added in Phases 1 and 2. **Last updated:** 2026-12-21
+> **Status:** Partial. Sections 4, 5, 7, 8 and 9 are implemented for the Phase 1 tables and reference real code. Sections 1, 2, 3 and 6 describe Phase 2 design. **Last updated:** 2026-12-22
 
 The design this guide explains is in `04-DATABASE-DESIGN.md`.
 
@@ -64,7 +64,7 @@ The design this guide explains is in `04-DATABASE-DESIGN.md`.
 - The user's timezone is an IANA name such as `Asia/Kolkata`, not an offset, because offsets change with daylight saving.
 - "Today" is calculated on the server: current instant, converted to the user's zone, truncated to a date.
 
-**In ORBIT (planned).** `04-DATABASE-DESIGN.md` §3. Code that needs the current time receives a clock object, so tests can set it.
+**In ORBIT.** `apps/api/src/platform/time.ts` has `localMoment(instant, timezone)`, the single function that turns an instant into a local date, weekday and time. `apps/api/src/platform/clock.ts` is the injectable clock, and `modules/today/today.service.ts` combines the two. Read `apps/api/test/today.e2e-spec.ts`: it pins the clock to 20:00 UTC on 31 December and shows one user in India on 1 January and another in California still on 31 December, from the same instant. `platform/time.spec.ts` covers a daylight-saving change and the date line. Times of day in settings are stored as `HH:MM` text (`04-DATABASE-DESIGN.md` §5 explains why).
 
 **What can go wrong.** Days that are 23 or 25 hours long at daylight-saving changes. A "daily" job that runs twice or not at all on those days. Trusting the browser's clock. Asking a model to work out a date.
 
@@ -76,7 +76,7 @@ The design this guide explains is in `04-DATABASE-DESIGN.md`.
 
 **How it works.** Every user-owned table has a `user_id` column. Every query includes it. ORBIT repeats `user_id` on child tables even when it could be reached through a join, so that a single-table query is always safe on its own.
 
-**In ORBIT (planned, Phase 1).** Services receive the user in an explicit context. For each resource, an automated test creates data as one user and attempts every operation as another.
+**In ORBIT.** Services receive the user in an explicit context (`platform/context.ts`) and every query uses `ctx.userId` (see `modules/identity/users.service.ts` and `settings.service.ts`). `apps/api/test/me.e2e-spec.ts` has the isolation tests: one user tries to act as another by putting an identifier in the body, the query string and a header, and the test checks that nothing of the other user's changed. It also checks that deleting a user removes every row they owned.
 
 **Alternatives.** *Row-level security*: the database itself refuses rows that do not belong to the current user. A strong second layer, planned for evaluation in Phase 9. A database or schema per user: strong isolation, heavy operations.
 
@@ -98,7 +98,7 @@ The design this guide explains is in `04-DATABASE-DESIGN.md`.
 
 **What it is.** A group of database changes that either all happen or none do.
 
-**Why ORBIT needs it.** Completing a task updates the task and writes a history row. If only one happened, state and history would disagree. Later, the idempotency scheme for assistant actions (guide 07) depends on the change and its "this was done" marker being written together.
+**Why ORBIT needs it.** Completing a task (Phase 2) updates the task and writes a history row. If only one happened, state and history would disagree. Later, the idempotency scheme for assistant actions (guide 07) depends on the change and its "this was done" marker being written together.
 
 ---
 
@@ -108,10 +108,12 @@ The design this guide explains is in `04-DATABASE-DESIGN.md`.
 
 **How it works.** You edit the Prisma schema, generate a migration (a SQL file), review it, and apply it. Every environment applies the same files in the same order.
 
+**In ORBIT.** The schema is `apps/api/prisma/schema.prisma`; migrations are in `apps/api/prisma/migrations/`. `pnpm db:migrate --name describe_the_change` creates and applies a migration to the development database, regenerates the typed client, and applies committed migrations to the test database. The script is `apps/api/scripts/db.mjs`. One thing specific to Prisma 7: the typed client is not regenerated automatically, and code running against a stale client fails at runtime, which is why the script always regenerates it.
+
 **What can go wrong.** Editing a migration after others have applied it. A migration that locks a large table. Code deployed before its migration, or the reverse.
 
 ---
 
 ## 9. Identifiers
 
-ORBIT uses UUID version 7: globally unique like any UUID, and beginning with a timestamp so that new rows sort after old ones. That keeps indexes compact and makes identifiers roughly chronological, while revealing nothing countable the way sequential integers do.
+ORBIT uses UUID version 7 (`@default(uuid(7))` in the schema, generated by the Prisma client): globally unique like any UUID, and beginning with a timestamp so that new rows sort after old ones. That keeps indexes compact and makes identifiers roughly chronological, while revealing nothing countable the way sequential integers do.

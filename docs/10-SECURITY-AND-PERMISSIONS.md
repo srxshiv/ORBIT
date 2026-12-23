@@ -1,6 +1,6 @@
 # 10 — Security and permissions
 
-> **Status:** Designed in Phase 0. Nothing here is implemented. Each control lists the phase that introduces it. **Last updated:** 2026-12-21
+> **Status:** Designed in Phase 0, approved 2026-12-22, authentication design revised after the Better Auth spike (ADR-004). Each control lists the phase that introduces it; `progress/STATUS.md` says what is built. **Last updated:** 2026-12-22
 
 Related: `learning/09`, ADR-004 (authentication), ADR-006 (action classes).
 
@@ -19,16 +19,24 @@ ORBIT holds a detailed picture of a person's life: plans, goals, schedule, remem
 
 ## 2. Authentication (Phase 1)
 
-- Email and password. Passwords are hashed with Argon2id.
-- **Server-side sessions.** Sign-in creates a random 256-bit token. The browser receives it in an HttpOnly cookie; the database stores only its SHA-256 hash. A stolen database dump does not contain usable sessions.
-- Cookie attributes: HttpOnly, Secure in production, SameSite=Lax, path `/`.
-- Rolling expiry with an absolute maximum; sign-out and "end other sessions" revoke immediately.
-- Sign-up and sign-in respond identically whether or not an email exists, and are rate-limited per IP and per email.
-- Authentication events are written to the audit log.
+Authentication is provided by **Better Auth running inside the NestJS API** (ADR-004). The product owner's two rules are the centre of the design:
 
-Why sessions and not JWTs: a session can be revoked the moment it is needed, its size does not grow, and there is no token-refresh logic in the browser. The cost is one indexed lookup per request, which is irrelevant here. See ADR-004 and `learning/01`.
+1. **The backend authenticates every request itself.** A global guard validates the session on every route. A route is public only if it is explicitly marked so. The web application's own checks are for navigation, not for security.
+2. **Identity comes only from the verified session.** The guard produces a request context `{ userId, actor }` from the session. No controller, service or tool accepts a user identifier from a request body, a query string, a header set by the frontend, or a model's output.
 
-Later: sign-in with Google (arrives with OAuth in Phase 7), email verification and password reset by email (need an email provider; Phase 9), two-factor authentication (after Phase 9).
+How it works:
+
+- Email and password. Passwords are hashed with scrypt (Better Auth's default) and stored in the `accounts` table.
+- **Server-side sessions.** Sign-in creates a session row and sets a cookie containing the session token and a signature made with the server secret. The cookie is HttpOnly, SameSite=Lax, Secure in production, path `/`.
+- Sessions last seven days and are extended while in use. Sign-out deletes the session row, so it stops working at once. Users can list and revoke their sessions.
+- Sign-in responds identically for a wrong password and an unknown email. Sign-up does reveal that an email is already registered; this is accepted for now and limited by rate limiting.
+- Better Auth's rate limiter is enabled in production; stricter rules apply to sign-in and sign-up.
+- The session secret (`BETTER_AUTH_SECRET`) is as sensitive as the database: tokens are stored unhashed, and only the signature prevents a database copy from being used.
+- Sign-up and sign-in events are written to the audit log.
+
+Why sessions and not JWTs: a session can be revoked the moment it is needed, its size does not grow, and there is no token-refresh logic in the browser. The cost is one indexed lookup per request, which is irrelevant here.
+
+Later: sign-in with Google (arrives with OAuth in Phase 7), email verification and password reset by email (need an email provider; Phase 9), two-factor authentication (after Phase 9). These are Better Auth configuration when their time comes.
 
 ## 3. Authorisation and isolation (Phase 1 onward)
 
@@ -42,7 +50,7 @@ Later: sign-in with Google (arrives with OAuth in Phase 7), email verification a
 ## 4. Request hardening (Phase 1)
 
 - Input validation at the edge with shared schemas; unknown fields rejected.
-- CSRF: SameSite cookie plus an `Origin` check on state-changing requests, which must be JSON.
+- CSRF: three layers. The SameSite=Lax cookie; Better Auth's origin check on its own routes; and ORBIT's **origin guard** on every other state-changing route, which requires an `Origin` equal to the application's and a JSON content type. The spike showed the third is necessary: Better Auth does not protect routes it does not own.
 - Security headers on the web app, including a content security policy.
 - Rate limiting, with stricter limits on authentication and assistant endpoints.
 - Errors never include stack traces or SQL.
@@ -98,3 +106,24 @@ Every tool call is stored with its input, result, action class and the policy de
 ## 9. Security checklist per phase
 
 Each phase's exit criteria include: isolation tests for new resources, no new secret reachable from the browser, inputs validated, new tools assigned an action class, and the audit log covering new actions. Phase 9 adds a full review.
+
+## 10. What is implemented (end of Phase 1)
+
+| Control | State | Evidence |
+|---|---|---|
+| Backend authenticates every request (global guard, explicit public opt-out) | Implemented | `auth.e2e-spec.ts`: "protects every ORBIT route by default" |
+| Identity only from the verified session | Implemented | `me.e2e-spec.ts`: "a request cannot act as another user by naming them" |
+| Signed, HttpOnly, SameSite=Lax session cookie; tampered and unsigned cookies rejected | Implemented | `auth.e2e-spec.ts` |
+| Sign-out revokes immediately | Implemented | `auth.e2e-spec.ts` |
+| Origin guard and JSON-only bodies on ORBIT's state-changing routes | Implemented | `auth.e2e-spec.ts`: "cross-site request protection" |
+| Better Auth origin check forced on in every environment | Implemented | `auth.e2e-spec.ts`: "refuses sign-in from an untrusted origin" |
+| Input validation with shared schemas; unknown fields rejected | Implemented | `me.e2e-spec.ts`, `contracts.test.ts` |
+| Errors without internal detail, in one format, with a request identifier | Implemented | `problem.filter.ts`, `auth.e2e-spec.ts` |
+| Isolation between users; cascade on user deletion | Implemented | `me.e2e-spec.ts` |
+| Audit log of sign-up, sign-in, profile changes | Implemented | `auth.e2e-spec.ts` |
+| Validated environment; no secrets in the web application | Implemented | `env.ts`, `env.spec.ts` |
+| Rate limiting on authentication | Configured for production (Better Auth, in-memory); off in development and tests | Not yet exercised by a test |
+| Baseline security headers on the web app (`nosniff`, frame denial, referrer policy, permissions policy) | Implemented | `apps/web/next.config.ts`; checked with `curl` |
+| Content security policy | **Not implemented** | Needs per-request nonces in Next.js; tracked in `progress/KNOWN-ISSUES.md` |
+| General API rate limiting | **Not implemented** | Arrives with the assistant endpoints (Phase 3) |
+| Row-level security, export, deletion endpoint, email verification, password reset | Not implemented | Phase 9 |

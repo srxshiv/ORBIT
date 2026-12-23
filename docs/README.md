@@ -43,25 +43,25 @@ Never describe a designed feature as if it exists. When code and documents disag
 
 Phase numbers refer to `14-DEVELOPMENT-ROADMAP.md`.
 
-| Document | What it answers | Status (2026-12-21) |
+| Document | What it answers | Status (2026-12-22) |
 |---|---|---|
 | `00-PRODUCT-VISION.md` | What ORBIT is and is not | Written |
 | `01-PRODUCT-REQUIREMENTS.md` | What must be built, the MVP, and what is out of scope | Written |
 | `02-USER-FLOWS.md` | The journeys the product must support | Written |
-| `03-SYSTEM-ARCHITECTURE.md` | Components, repository layout, stack, environment | Designed |
-| `04-DATABASE-DESIGN.md` | Tables, conventions, time handling | Designed |
-| `05-API-DESIGN.md` | HTTP conventions, resources, streaming | Designed |
+| `03-SYSTEM-ARCHITECTURE.md` | Components, repository layout, stack, environment | Partial: Phase 1 built (§11) |
+| `04-DATABASE-DESIGN.md` | Tables, conventions, time handling | Partial: Phase 1 tables exist |
+| `05-API-DESIGN.md` | HTTP conventions, resources, streaming | Partial: Phase 1 endpoints exist |
 | `06-AI-ARCHITECTURE.md` | Assistant, tools, structured UI, accuracy controls | Designed (built from Phase 3) |
 | `07-MEMORY-AND-CONTEXT.md` | Context assembly and long-term memory | Designed (Phases 3 and 5) |
 | `08-AGENT-EXECUTION-AND-CONTINUITY.md` | Persisted runs, approvals, jobs, recovery | Designed (Phases 3, 4, 8) |
 | `09-MCP-AND-INTEGRATIONS.md` | MCP, OAuth, external services | Design sketch (Phase 7) |
-| `10-SECURITY-AND-PERMISSIONS.md` | Auth, isolation, action classes, prompt injection | Designed |
-| `11-UI-AND-DESIGN-SYSTEM.md` | Navigation, screens, tokens, components | Designed |
-| `12-TESTING-AND-EVALUATION.md` | Test strategy and AI evaluations | Designed |
-| `13-DEPLOYMENT-AND-INFRASTRUCTURE.md` | Local setup, production target, CI | Design sketch (Phase 9) |
+| `10-SECURITY-AND-PERMISSIONS.md` | Auth, isolation, action classes, prompt injection | Partial: §10 lists what is built |
+| `11-UI-AND-DESIGN-SYSTEM.md` | Navigation, screens, tokens, components | Partial: shell and Phase 1 screens built |
+| `12-TESTING-AND-EVALUATION.md` | Test strategy and AI evaluations | Partial: tests exist; evaluations from Phase 3 |
+| `13-DEPLOYMENT-AND-INFRASTRUCTURE.md` | Local setup, production target, CI | Partial: local setup and CI file exist |
 | `14-DEVELOPMENT-ROADMAP.md` | Phases, exit criteria, Phase 1 task list | Written |
-| `decisions/ADR-*.md` | Why each significant choice was made | 8 ADRs, all "Proposed" |
-| `learning/*.md` | The engineering concepts, taught in order | 00–01 full; 02–09 concept primers |
+| `decisions/ADR-*.md` | Why each significant choice was made | 10 ADRs, all accepted |
+| `learning/*.md` | The engineering concepts, taught in order | 00–02 reference real code; 03–09 concept primers |
 | `progress/*.md` | Status, handoff, log, known issues | Current |
 
 ## Conventions for these documents

@@ -33,3 +33,6 @@ logs/
 
 # Local agent settings
 .claude/settings.local.json
+
+# Generated Prisma client (run: pnpm --filter @orbit/api prisma:generate)
+apps/api/src/generated/

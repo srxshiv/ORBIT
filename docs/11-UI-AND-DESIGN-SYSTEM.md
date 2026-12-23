@@ -1,6 +1,6 @@
 # 11 — UI and design system
 
-> **Status:** Designed in Phase 0. No interface exists yet. The design system and shell are built in Phase 1; values below are starting points to be tuned against real screens. **Last updated:** 2026-12-21
+> **Status:** Partial. Built in Phase 1: tokens and both themes, the shell (sidebar, phone navigation, command bar, assistant panel placeholder), sign-in, sign-up, onboarding, Today (date frame and empty states) and Settings. Calendar, Tasks, Goals and Insights are placeholders. §10 records what was chosen. **Last updated:** 2026-12-22
 
 ## 1. Character
 
@@ -111,3 +111,20 @@ No chart claims to measure life progress or time spent.
 ## 9. Accessibility and responsiveness
 
 Semantic HTML, labelled controls, visible focus, full keyboard operation, contrast at WCAG AA, reduced motion respected, layouts verified at phone, tablet and desktop widths as part of each phase's exit criteria.
+
+## 10. As built (Phase 1)
+
+| Topic | Choice | Where |
+|---|---|---|
+| Token names | shadcn/ui's conventions (`background`, `foreground`, `muted`, `muted-foreground`, `border`, `primary`, `accent`, `destructive`, `ring`, `sidebar-*`) plus ORBIT's `brand`, `brand-subtle`, `success`, `warning`, `faint`. This replaces the provisional names in §5; the groups are the same. | `apps/web/src/app/globals.css` |
+| Palette | Light: warm paper and ink. Dark: a separate designed palette. One indigo accent (`brand`), used for the active navigation icon, focus rings and small highlights. | `globals.css` |
+| Type | Geist for the interface, Newsreader (serif) for greetings and page titles, Geist Mono for dates and keyboard hints. | `apps/web/src/app/layout.tsx` |
+| Radius | 0.5rem base | `globals.css` |
+| Components | shadcn/ui `base-nova` (Base UI). Installed: button, input, label, dialog, sheet, dropdown-menu, tooltip, separator, select, switch, command, sonner, skeleton. | `src/components/ui/` |
+| Patterns | Page header, section, empty state, keyboard hint, native select | `src/components/patterns/` |
+| Shell | Sidebar from tablet width; top bar and bottom navigation on phones; assistant docked from 80rem, a sheet below that; ⌘K and ⌘J | `src/components/shell/` |
+| Theme | Follows the system by default; the choice is saved in the user's settings and applied on sign-in | `app-shell.tsx`, `appearance-settings.tsx` |
+
+Checked in a browser at 1440, 820 and 390 pixels wide, in both themes.
+
+Not built yet from this document: domain components (task row, checklist, timeline), the block renderer, charts, and the Calendar, Tasks, Goals and Insights screens.
