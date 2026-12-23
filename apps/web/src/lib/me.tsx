@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, use } from 'react';
 import { api } from './api';
+import { WORKSPACE } from './workspace';
 
 const ME_KEY = ['me'] as const;
 const InitialMe = createContext<MeResponse | null>(null);
@@ -39,8 +40,8 @@ export function useUpdateProfile() {
       api('/me', { method: 'PATCH', body: input, schema: meResponseSchema }),
     onSuccess: (me) => {
       queryClient.setQueryData(ME_KEY, me);
-      // "Today" depends on the timezone and the name.
-      void queryClient.invalidateQueries({ queryKey: ['today'] });
+      // "Today", event times and statistics all depend on the timezone.
+      void queryClient.invalidateQueries({ queryKey: [WORKSPACE] });
     },
   });
 }

@@ -36,7 +36,9 @@ test('a new user signs up, confirms their timezone, sees Today, changes a settin
   await expect(page.getByTestId('greeting')).toContainText(
     /Good (morning|afternoon|evening), Ada\./,
   );
-  await expect(page.getByText('No tasks yet')).toBeVisible();
+  await expect(page.getByText('Nothing is planned yet.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Plan my day' })).toBeVisible();
+  await expect(page.getByText('No active goals')).toBeVisible();
   await expect(page.getByText('America / New York')).toBeVisible();
 
   // The session survives a reload.

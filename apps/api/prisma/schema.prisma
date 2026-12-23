@@ -40,6 +40,15 @@ model User {
   settings  UserSettings?
   auditLogs AuditLog[]
 
+  goals          Goal[]
+  projects       Project[]
+  milestones     Milestone[]
+  tasks          Task[]
+  events         Event[]
+  dailyPlans     DailyPlan[]
+  dailyPlanItems DailyPlanItem[]
+  activityEvents ActivityEvent[]
+
   @@map("users")
 }
 
@@ -135,4 +144,284 @@ model AuditLog {
 
   @@index([userId, occurredAt(sort: Desc)])
   @@map("audit_log")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Workspace (Phase 2)
+//
+// Calendar dates use @db.Date and are converted with platform/dates.ts.
+// Rows with deleted_at set are hidden, and can be restored. Deleting a project
+// does not touch its tasks and milestones: queries hide them while the project is
+// deleted, so restoring the project brings everything back unchanged.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum GoalArea {
+  career
+  business
+  learning
+  health
+  finance
+  personal
+  other
+
+  @@map("goal_area")
+}
+
+enum GoalStatus {
+  active
+  paused
+  achieved
+  abandoned
+
+  @@map("goal_status")
+}
+
+enum ProjectStatus {
+  planned
+  active
+  paused
+  completed
+  archived
+
+  @@map("project_status")
+}
+
+enum TaskStatus {
+  todo
+  in_progress
+  done
+  cancelled
+
+  @@map("task_status")
+}
+
+model Goal {
+  id          String     @id @default(uuid(7)) @db.Uuid
+  userId      String     @map("user_id") @db.Uuid
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  area        GoalArea   @default(personal)
+  status      GoalStatus @default(active)
+  targetDate  DateTime?  @map("target_date") @db.Date
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  projects    Project[]
+
+  @@index([userId, status])
+  @@map("goals")
+}
+
+model Project {
+  id          String        @id @default(uuid(7)) @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goalId      String?       @map("goal_id") @db.Uuid
+  goal        Goal?         @relation(fields: [goalId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  status      ProjectStatus @default(active)
+  startDate   DateTime?     @map("start_date") @db.Date
+  targetDate  DateTime?     @map("target_date") @db.Date
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime?     @map("deleted_at") @db.Timestamptz(3)
+  milestones  Milestone[]
+  tasks       Task[]
+
+  @@index([userId, status])
+  @@index([goalId])
+  @@map("projects")
+}
+
+model Milestone {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId   String    @map("project_id") @db.Uuid
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  dueOn       DateTime? @map("due_on") @db.Date
+  position    Int
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+  tasks       Task[]
+
+  @@index([projectId, position])
+  @@index([userId, completedAt])
+  @@map("milestones")
+}
+
+model Task {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  userId          String     @map("user_id") @db.Uuid
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Null means the task is in the inbox.
+  projectId       String?    @map("project_id") @db.Uuid
+  project         Project?   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// Always a milestone of the same project; enforced by TasksService.
+  milestoneId     String?    @map("milestone_id") @db.Uuid
+  milestone       Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  title           String
+  notes           String?
+  status          TaskStatus @default(todo)
+  /// 0 none, 1 low, 2 medium, 3 high
+  priority        Int        @default(0) @db.SmallInt
+  /// The deadline.
+  dueOn           DateTime?  @map("due_on") @db.Date
+  /// The day the user intends to do it.
+  scheduledOn     DateTime?  @map("scheduled_on") @db.Date
+  /// Null means unknown, not zero.
+  estimateMinutes Int?       @map("estimate_minutes")
+  completedAt     DateTime?  @map("completed_at") @db.Timestamptz(3)
+  /// Times the scheduled day was moved later. The activity history is the authority.
+  deferralCount   Int        @default(0) @map("deferral_count")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(3)
+
+  planItems DailyPlanItem[]
+
+  @@index([userId, status, scheduledOn])
+  @@index([userId, status, dueOn])
+  @@index([userId, completedAt])
+  @@index([projectId])
+  @@index([milestoneId])
+  @@map("tasks")
+}
+
+/// Either all-day (calendar dates, never converted) or timed (instants). A check
+/// constraint in the migration makes any mixture impossible.
+model Event {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  location    String?
+  allDay      Boolean   @map("all_day")
+  startsOn    DateTime? @map("starts_on") @db.Date
+  /// Last day, inclusive.
+  endsOn      DateTime? @map("ends_on") @db.Date
+  startsAt    DateTime? @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([userId, startsAt])
+  @@index([userId, startsOn])
+  @@map("events")
+}
+
+// ── Planning ────────────────────────────────────────────────────────────────
+
+enum PlanStatus {
+  proposed
+  accepted
+
+  @@map("plan_status")
+}
+
+enum PlanGeneratedBy {
+  rules
+  user
+
+  @@map("plan_generated_by")
+}
+
+enum PlanReason {
+  overdue
+  due_today
+  carried_over
+  scheduled
+  next_action
+  user_added
+
+  @@map("plan_reason")
+}
+
+enum PlanItemState {
+  planned
+  completed
+  deferred
+  removed
+
+  @@map("plan_item_state")
+}
+
+model DailyPlan {
+  id               String          @id @default(uuid(7)) @db.Uuid
+  userId           String          @map("user_id") @db.Uuid
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planDate         DateTime        @map("plan_date") @db.Date
+  status           PlanStatus      @default(proposed)
+  generatedBy      PlanGeneratedBy @map("generated_by")
+  workingMinutes   Int             @map("working_minutes")
+  eventMinutes     Int             @map("event_minutes")
+  slackMinutes     Int             @map("slack_minutes")
+  availableMinutes Int             @map("available_minutes")
+  /// [{ taskId, reasonText }] — candidates that did not fit
+  leftOut          Json            @default("[]") @map("left_out")
+  acceptedAt       DateTime?       @map("accepted_at") @db.Timestamptz(3)
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  items            DailyPlanItem[]
+
+  @@unique([userId, planDate])
+  @@map("daily_plans")
+}
+
+/// What was planned for a day and what became of it. Kept after the day has passed,
+/// so "planned versus completed" reflects the day as it was.
+model DailyPlanItem {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId          String        @map("plan_id") @db.Uuid
+  plan            DailyPlan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  taskId          String        @map("task_id") @db.Uuid
+  task            Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  position        Int
+  reason          PlanReason
+  reasonText      String        @map("reason_text")
+  plannedMinutes  Int           @map("planned_minutes")
+  estimateAssumed Boolean       @map("estimate_assumed")
+  state           PlanItemState @default(planned)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([planId, taskId])
+  @@index([taskId])
+  @@map("daily_plan_items")
+}
+
+// ── History ─────────────────────────────────────────────────────────────────
+
+/// Append-only: what happened, written in the same transaction as the change.
+/// goal_id and project_id record where the entity belonged at the time. They are
+/// not foreign keys, because history outlives the things it describes.
+model ActivityEvent {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occurredAt DateTime @map("occurred_at") @db.Timestamptz(3)
+  /// user | assistant | system
+  actor      String
+  /// For example: task.completed, plan.accepted
+  type       String
+  entityType String   @map("entity_type")
+  entityId   String   @map("entity_id") @db.Uuid
+  title      String
+  goalId     String?  @map("goal_id") @db.Uuid
+  projectId  String?  @map("project_id") @db.Uuid
+  data       Json     @default("{}")
+
+  @@index([userId, occurredAt(sort: Desc)])
+  @@index([userId, type, occurredAt])
+  @@index([goalId, occurredAt])
+  @@map("activity_events")
 }

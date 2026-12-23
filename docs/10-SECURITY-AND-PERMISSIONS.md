@@ -107,7 +107,7 @@ Every tool call is stored with its input, result, action class and the policy de
 
 Each phase's exit criteria include: isolation tests for new resources, no new secret reachable from the browser, inputs validated, new tools assigned an action class, and the audit log covering new actions. Phase 9 adds a full review.
 
-## 10. What is implemented (end of Phase 1)
+## 10. What is implemented (end of Phase 2)
 
 | Control | State | Evidence |
 |---|---|---|
@@ -119,7 +119,7 @@ Each phase's exit criteria include: isolation tests for new resources, no new se
 | Better Auth origin check forced on in every environment | Implemented | `auth.e2e-spec.ts`: "refuses sign-in from an untrusted origin" |
 | Input validation with shared schemas; unknown fields rejected | Implemented | `me.e2e-spec.ts`, `contracts.test.ts` |
 | Errors without internal detail, in one format, with a request identifier | Implemented | `problem.filter.ts`, `auth.e2e-spec.ts` |
-| Isolation between users; cascade on user deletion | Implemented | `me.e2e-spec.ts` |
+| Isolation between users, for every resource and for links between records; cascade on user deletion | Implemented | `me.e2e-spec.ts`, `workspace.e2e-spec.ts`, `planning.e2e-spec.ts` |
 | Audit log of sign-up, sign-in, profile changes | Implemented | `auth.e2e-spec.ts` |
 | Validated environment; no secrets in the web application | Implemented | `env.ts`, `env.spec.ts` |
 | Rate limiting on authentication | Configured for production (Better Auth, in-memory); off in development and tests | Not yet exercised by a test |

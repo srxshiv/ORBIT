@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // The shared contracts package is plain ESM built by tsc.
   transpilePackages: ['@orbit/contracts'],
-  // Keep the development badge away from the sidebar's account block.
-  devIndicators: { position: 'bottom-right' },
+  // Every corner holds something clickable (account, undo, assistant). Errors still show.
+  devIndicators: false,
   turbopack: {
     rules: {
       '*.css': {

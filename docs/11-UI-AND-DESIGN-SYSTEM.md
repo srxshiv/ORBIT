@@ -1,6 +1,6 @@
 # 11 — UI and design system
 
-> **Status:** Partial. Built in Phase 1: tokens and both themes, the shell (sidebar, phone navigation, command bar, assistant panel placeholder), sign-in, sign-up, onboarding, Today (date frame and empty states) and Settings. Calendar, Tasks, Goals and Insights are placeholders. §10 records what was chosen. **Last updated:** 2026-12-22
+> **Status:** Partial. Phases 1 and 2 are built: every destination has its screen. §10 and §11 record what was chosen. The assistant's blocks arrive in Phase 3. **Last updated:** 2026-12-23
 
 ## 1. Character
 
@@ -127,4 +127,20 @@ Semantic HTML, labelled controls, visible focus, full keyboard operation, contra
 
 Checked in a browser at 1440, 820 and 390 pixels wide, in both themes.
 
-Not built yet from this document: domain components (task row, checklist, timeline), the block renderer, charts, and the Calendar, Tasks, Goals and Insights screens.
+## 11. As built (Phase 2)
+
+| Topic | Choice |
+|---|---|
+| Task row | One component everywhere (`components/workspace/task-row.tsx`): checkbox, title, one line of facts, a menu. Screens may replace the facts (for example with the reason a task is proposed) or add menu items. |
+| Today | Greeting and a counted sentence; what is on now or next; the list; what is waiting but not on it; schedule; up to four goals, the most neglected first. |
+| Reviewing a plan | The proposal replaces the list. Each item says why it is there, the time calculation is one sentence, and what was left out is listed with the reason and an Include button. |
+| Reordering | Up and down buttons, which work with a keyboard and on phones. Dragging can be added later. |
+| Calendar | A week or a day as a list of days, not an hour grid. It suits a personal schedule and works unchanged on a phone. |
+| Deleting | Happens at once, with Undo in a message that stays for eight seconds. No confirmation dialogs, because every delete is reversible. |
+| Progress | The words come first ("1 of 2 milestones · 3 of 5 tasks done"). The bar follows milestones when there are any. |
+| Chart | One: planned versus completed per day, with a tooltip and a table. Days without a plan are empty, not zero. |
+| Phone navigation | All six destinations. |
+
+Checked in a browser at 1360 and 390 pixels wide, in both themes.
+
+Not built: a block renderer for the assistant (Phase 3), planned times on the calendar (Phase 4), drag and drop.

@@ -1,6 +1,6 @@
 # Known issues
 
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 Defects, risks and unfinished work that the next session should know about. Remove an entry when it is resolved and note the resolution in the development log.
 
@@ -13,7 +13,6 @@ None known.
 | # | Limitation | Detail | When to address |
 |---|---|---|---|
 | L1 | No content security policy | Baseline security headers are set; a CSP needs per-request nonces for Next.js's inline scripts | Phase 9, or earlier if external content is rendered |
-| L2 | CI has never run | `.github/workflows/ci.yml` is written and its steps pass locally, but there is no GitHub remote | When a remote is added |
 | L3 | Sign-up reveals whether an email is registered | Better Auth returns a distinct "user already exists" response. Sign-in does not leak. | Re-check when email verification is enabled (Phase 9) |
 | L4 | Rate limiting is untested and in-memory | Better Auth's limiter is enabled only in production and keeps counts in process memory, so it resets on restart and is per-process | Phase 9; move to shared storage when Redis exists |
 | L5 | No general API rate limiting | Only authentication routes are limited | Phase 3, with the assistant endpoints |
@@ -22,9 +21,13 @@ None known.
 | L8 | Browser-reported timezone names can be legacy aliases | Chrome reports and lists `Asia/Calcutta` instead of `Asia/Kolkata`. Both are valid and stored as given. | Normalise to canonical names if it ever matters for display |
 | L9 | Email cannot be changed; no email verification; no password reset | All need an email provider | Phase 9 |
 | L10 | Session list shows a coarse device description | Derived from the user-agent string | Fine for now |
-| L11 | Planning and quiet-hours settings have no effect yet | Stored and validated; consumed in Phases 4 and 6 | By design |
+| L11 | The check-in time and quiet hours have no effect yet | Stored and validated; used in Phases 4 and 6. Working hours, default task length and unplanned time are used by the daily plan. | By design |
+| L14 | A plan made in the afternoon counts the whole working day | Capacity ignores the time already gone | Phase 4, with the planning engine |
+| L15 | The plan is prepared only when asked for | There is no background worker yet | Phase 4 |
+| L16 | Overlapping events are not pointed out | They are counted once in the capacity | Phase 4 |
+| L17 | Lists show at most 200 tasks | The API pages; the screens show the first page and say so | When someone gets there |
+| L18 | Deleted records are kept indefinitely | Undo needs them; nothing purges old ones yet | Phase 9 |
 | L12 | No offline behaviour | A failed request shows an error | Not planned for the MVP |
-| L13 | Setup not verified from a fresh clone on a second machine | Every command in the README was run here, on a machine that already had the tools | First time another machine is used |
 
 ## Open risks
 
@@ -42,7 +45,6 @@ None known.
 
 | # | Question | Decide by |
 |---|---|---|
-| Q1 | Can a task link directly to a goal without a project? | Phase 2 |
 | Q2 | Recurring tasks and events | Phase 4 |
 | Q3 | Embeddings provider and vector dimension | Phase 5 |
 | Q4 | Which external MCP servers to trust, versus direct API integrations | Phase 7 |
@@ -50,5 +52,4 @@ None known.
 
 ## Unfinished work
 
-- The Phase 0 review amendments and all of Phase 1 are uncommitted (see `HANDOFF.md` §8).
-- No GitHub remote.
+- Phase 2 is uncommitted (see `HANDOFF.md` §8).

@@ -1,6 +1,6 @@
 # 02 — User flows
 
-> **Status:** Written in Phase 0. These flows are the acceptance scenarios for each phase and the basis for end-to-end tests. None is implemented yet. **Last updated:** 2026-12-21
+> **Status:** Flows 1, 2 and 3 are implemented, and flow 4 with rules; each has browser tests in `apps/web/e2e/`. In flow 4 the plan is prepared when the user asks for it: the scheduled morning draft and the check-in questions arrive in Phase 4. The rest are targets. **Last updated:** 2026-12-23
 
 Each flow lists the steps, what the system must do, and the failure cases that must be handled.
 

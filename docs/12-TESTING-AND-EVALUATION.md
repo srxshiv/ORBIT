@@ -112,16 +112,20 @@ Run from the repository root.
 
 The API integration tests and the end-to-end tests both use `orbit_test`. The integration tests empty its tables before each test; do not run the two suites at the same time.
 
-## 7. What exists (end of Phase 1)
+## 7. What exists (end of Phase 2)
 
 | Suite | Files | Tests | Covers |
 |---|---|---|---|
-| Contracts | `packages/contracts/src/contracts.test.ts` | 9 | Timezone, time-of-day, settings and identity schemas |
-| API unit | `apps/api/src/platform/time.spec.ts`, `config/env.spec.ts` | 7 | Local date across timezones, daylight saving and the date line; environment validation |
-| API integration | `apps/api/test/auth.e2e-spec.ts`, `me.e2e-spec.ts`, `today.e2e-spec.ts` | 24 | Global guard, cookie properties, origin protection, audit, profile and settings, isolation, cascade delete, server-computed today |
-| Web unit | `apps/web/src/lib/timezones.test.ts` | 3 | Timezone formatting, API error shape |
-| End-to-end | `apps/web/e2e/first-run.spec.ts` | 2 | Flow 1 in a real browser, including redirects, validation, theme persistence, command bar, assistant panel, sign-out; wrong-password error |
+| Contracts | `packages/contracts/src/*.test.ts` | 17 | Input rules for settings, identity, tasks, events, dates |
+| API unit | `apps/api/src/**/*.spec.ts` | 20 | Time conversion in both directions across clock changes; environment; planning rules |
+| API integration | `apps/api/test/*.e2e-spec.ts` | 55 | Authentication; every workspace resource; the daily loop; today across midnight and timezones; isolation; simultaneous requests |
+| Web unit | `apps/web/src/lib/*.test.ts` | 8 | Date and event formatting, timezones, API errors |
+| End-to-end | `apps/web/e2e/*.spec.ts` | 7 | Flows 1 to 4 in a real browser, a failed capture, and events |
+
+The isolation suite was checked against a deliberate fault: with the user filter removed from task queries, it fails.
+
+Two things to know when writing browser tests: Next.js keeps the previous screen in the document, hidden, so wrap text and test-id locators in `shown()` from `e2e/helpers.ts`; and wait for a page's heading before clicking on it, because the old page stays usable until the new one is ready.
 
 Test helpers: `apps/api/test/helpers/app.ts` builds the real application with a settable clock, resets the database and signs users up through the real endpoint. `apps/api/test/setup.ts` points the process at the test database and refuses any database whose name does not end in `_test`.
 
-Not yet covered: rate limiting, the session-list interface, visual regression, accessibility checks beyond roles and labels used by the end-to-end test.
+Not yet covered: rate limiting, the session-list interface, visual regression, and accessibility beyond the roles and labels the browser tests rely on.

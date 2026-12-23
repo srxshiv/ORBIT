@@ -1,6 +1,6 @@
 # 04 — Database design
 
-> **Status:** Partial. The Phase 1 tables exist (`apps/api/prisma/schema.prisma`, migration `20261221185911_init`): `users`, `sessions`, `accounts`, `verifications`, `user_settings`, `audit_log`. Everything from Phase 2 onward is design. **Last updated:** 2026-12-22
+> **Status:** Partial. The tables of Phases 1 and 2 exist (`apps/api/prisma/schema.prisma` and its three migrations). Everything from Phase 3 onward is design. **Last updated:** 2026-12-23
 
 ## 1. Principles
 
@@ -118,7 +118,9 @@ As built: times of day are stored as `HH:MM` text and validated by the contract 
 
 ### Phase 2 — workspace
 
-**`goals`**: `id`, `user_id`, `title`, `description`, `area` (career, business, learning, health, finance, personal, other), `status` (active, paused, achieved, abandoned), `target_date` date null, `progress_mode` (`milestones` or `manual`), `manual_progress` int null, `deleted_at`.
+The text below matches what was built. Differences from the Phase 0 design, and why, are in ADR-011.
+
+**`goals`**: `id`, `user_id`, `title`, `description`, `area` (career, business, learning, health, finance, personal, other), `status` (active, paused, achieved, abandoned), `target_date` date null, `deleted_at`.
 
 **`projects`**: `id`, `user_id`, `goal_id` null, `title`, `description`, `status` (planned, active, paused, completed, archived), `start_date` null, `target_date` null, `deleted_at`.
 
@@ -130,29 +132,28 @@ As built: times of day are stored as `HH:MM` text and validated by the contract 
 |---|---|---|
 | `id`, `user_id` | uuid | |
 | `project_id` | uuid null | A task with no project is in the inbox |
-| `milestone_id` | uuid null | Must belong to the same project |
+| `milestone_id` | uuid null | Must belong to the same project (service rule; a check constraint requires a project) |
 | `title`, `notes` | text | |
 | `status` | text | `todo`, `in_progress`, `done`, `cancelled` |
 | `priority` | smallint | 0 none, 1 low, 2 medium, 3 high |
 | `due_on` | date null | The deadline |
 | `scheduled_on` | date null | The day the user intends to do it |
 | `estimate_minutes` | int null | Null means unknown, not zero |
-| `completed_at` | timestamptz null | |
+| `completed_at` | timestamptz null | Set exactly when `status` is `done` (check constraint) |
 | `deferral_count` | int | Incremented each time `scheduled_on` moves later |
-| `source` | text | `user`, `assistant`, `import` |
 | `deleted_at` | timestamptz null | |
 
 `due_on` and `scheduled_on` are different on purpose. Deferring a task moves the day you plan to do it and leaves the deadline alone, which is what makes "deferred four times, due tomorrow" detectable.
 
-**`events`**: `id`, `user_id`, `title`, `description`, `location`, `starts_at`, `ends_at`, `all_day`, `timezone`, `status` (confirmed, tentative, cancelled), `source` (`internal`; `google` from Phase 7), `external_id` null, `deleted_at`. Unique on (`user_id`, `source`, `external_id`). Recurrence is not modelled yet.
+**`events`**: `id`, `user_id`, `title`, `description`, `location`, `all_day`, then either `starts_on` and `ends_on` (dates, last day inclusive) for all-day events, or `starts_at` and `ends_at` (instants) for timed ones, `deleted_at`. A check constraint enforces the either-or and that the end follows the start. Recurrence is not modelled yet; `source` and `external_id` arrive with external calendars in Phase 7.
 
-**`daily_plans`**: `id`, `user_id`, `plan_date` date, `status` (draft, proposed, accepted, expired), `generated_by` (`rules`, `assistant`, `user`), `capacity_minutes`, `summary` null, `accepted_at` null, `revision`. Unique on (`user_id`, `plan_date`).
+**`daily_plans`**: `id`, `user_id`, `plan_date` date, `status` (proposed, accepted), `generated_by` (`rules`, `user`; `assistant` from Phase 4), `working_minutes`, `event_minutes`, `slack_minutes`, `available_minutes`, `left_out` jsonb (candidates that did not fit, with reasons), `accepted_at` null. Unique on (`user_id`, `plan_date`).
 
-**`daily_plan_items`**: `id`, `user_id`, `plan_id`, `task_id`, `position`, `planned_start` time null, `planned_end` time null, `reason_code` (due_today, overdue, carried_over, scheduled, next_action, user_added), `reason_text` null, `state` (proposed, accepted, removed, completed, deferred).
+**`daily_plan_items`**: `id`, `user_id`, `plan_id`, `task_id`, `position`, `reason` (overdue, due_today, carried_over, scheduled, next_action, user_added), `reason_text`, `planned_minutes`, `estimate_assumed`, `state` (planned, completed, deferred, removed). Unique on (`plan_id`, `task_id`). Planned times arrive in Phase 4.
 
 Every checklist item is backed by a task; adding an item to today's checklist creates a task scheduled for today. The plan tables exist, instead of using `tasks.scheduled_on` alone, because they hold the order for the day, the reason each item is there, and a record of what was planned. Without that record "planned versus completed" cannot be measured.
 
-**`activity_events`** (append-only): `id`, `user_id`, `occurred_at`, `actor` (`user`, `assistant`, `system`), `type` (for example `task.completed`, `task.deferred`, `plan.accepted`), `entity_type`, `entity_id`, `data` jsonb, `agent_run_id` null, `idempotency_key` null. Unique on (`user_id`, `idempotency_key`) where not null.
+**`activity_events`** (append-only): `id`, `user_id`, `occurred_at`, `actor` (`user`, `assistant`, `system`), `type` (for example `task.completed`, `task.deferred`, `plan.accepted`), `entity_type`, `entity_id`, `title` (as it was at the time), `goal_id` null, `project_id` null (where the entity belonged at the time; not foreign keys, because history outlives what it describes), `data` jsonb. Phase 3 adds `agent_run_id` and `idempotency_key`.
 
 ### Phase 3 — assistant
 
@@ -235,6 +236,6 @@ PostgreSQL row-level security is a second lock on the same door. It is evaluated
 
 ## 9. Open design questions
 
-1. Should a task be linkable directly to a goal without a project? Current design: no, to keep one hierarchy. Review with the real interface in Phase 2.
+1. Decided in Phase 2: a task links to a goal only through a project, so there is one hierarchy and one way to compute progress.
 2. Recurring tasks and events (recurrence rules). Review in Phase 4.
 3. Embedding dimension and model. Decided in Phase 5.

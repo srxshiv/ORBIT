@@ -1,6 +1,6 @@
 # 14 — Development roadmap
 
-> **Status:** Phase 0 approved by the product owner on 2026-12-22, including the phase order (ADR-007). Phase 1 is built and awaiting review; see `progress/STATUS.md`. **Last updated:** 2026-12-22
+> **Status:** Phase 0 approved by the product owner on 2026-12-22, including the phase order (ADR-007). Phase 1 is complete; Phase 2 is built and awaiting review. See `progress/STATUS.md`. **Last updated:** 2026-12-23
 
 ## 1. Order and what changed from the brief
 
@@ -46,7 +46,7 @@ Each phase ends with working software, passing tests, updated documentation and 
 
 Delivered: this documentation set. See `progress/STATUS.md`.
 
-### Phase 1 — Application foundation (built 2026-12-22, awaiting review)
+### Phase 1 — Application foundation (complete 2026-12-23)
 
 **Goal:** a running, authenticated application shell with the design system in place.
 
@@ -63,7 +63,7 @@ Not in this phase: any domain entity beyond users and settings; any AI; Redis; D
 
 Task list: §4.
 
-### Phase 2 — Personal workspace and domain model
+### Phase 2 — Personal workspace and domain model (built 2026-12-23, awaiting review; task list in §4b)
 
 **Goal:** a useful personal management application with no AI.
 
@@ -176,7 +176,31 @@ Each task ends in a runnable state. Work through them in order.
 | 1.12 | CI workflow; one Playwright smoke test for Flow 1 | CI passes |
 | 1.13 | Documentation: record installed versions, commands, the Phase 1 log entry, handoff; extend `learning/01` and `learning/02` with the real file references | A new session can set up and run from the documents alone |
 
-All tasks above were completed on 2026-12-22. Evidence for each exit criterion is in `progress/STATUS.md`. One caveat: the CI workflow is written but has not run on GitHub, because there is no remote.
+All tasks above were completed on 2026-12-22. Evidence for each exit criterion is in `progress/STATUS.md`. The CI workflow first ran, and passed, on 2026-12-23.
+
+## 4b. Phase 2 task list
+
+Each task ends in a runnable state with its tests.
+
+| # | Task | Done when |
+|---|---|---|
+| 2.1 | Contracts for goals, projects, milestones, tasks, events, plans, activity and statistics | Contract tests pass |
+| 2.2 | Migration for the Phase 2 tables; local-time-to-instant conversion | Migration applies to both databases; conversion is tested across daylight-saving changes |
+| 2.3 | `activity` and `workspace` modules: goals, projects, milestones, tasks, events; computed progress; deferral counting; soft delete and restore | Integration and isolation tests pass for every resource |
+| 2.4 | `planning` module: capacity, rule-based selection with reasons, proposal, acceptance, checklist changes | Unit tests for the rules; integration tests for the daily loop |
+| 2.5 | `GET /today` with schedule, checklist, attention list and goals; statistics; seed data | Tests across midnight and timezones pass |
+| 2.6 | Tasks screen, quick capture in the command bar, undo | Flow 2 passes in the browser |
+| 2.7 | Goals, goal and project screens | Flow 3 passes in the browser |
+| 2.8 | Today screen with plan review and interactive checklist | Flow 4 (rules) passes in the browser |
+| 2.9 | Calendar and Insights screens | Checked in the browser at three widths |
+| 2.10 | Documentation, learning guide 02, handoff | A new session can continue from the documents alone |
+
+Scope decisions taken when writing this list:
+
+- **A task links to a goal only through a project** (open question Q1): one hierarchy, one way to compute progress.
+- **No background job in this phase.** The plan is prepared when the user asks for it. The scheduled morning draft arrives with the worker in Phase 4.
+- **No conflict detection between events**; that is Phase 4.
+- **Idempotency keys and links to assistant runs** are added to the activity history in Phase 3, when something needs them.
 
 ## 5. Standing risks
 

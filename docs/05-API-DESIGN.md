@@ -1,6 +1,6 @@
 # 05 — API design
 
-> **Status:** Partial. The Phase 1 endpoints in §4 exist and are tested. Conventions in §2 and §3 are implemented except pagination, idempotency keys and general rate limiting, which arrive with the resources that need them. **Last updated:** 2026-12-22
+> **Status:** Partial. The Phase 1 and Phase 2 endpoints in §4 exist and are tested. Conventions in §2 and §3 are implemented except idempotency keys and general rate limiting, which arrive with the assistant in Phase 3. **Last updated:** 2026-12-23
 
 ## 1. Style
 
@@ -74,14 +74,23 @@ Errors use the problem-details shape (RFC 9457), content type `application/probl
 
 | Resource | Endpoints |
 |---|---|
-| Goals | `GET/POST /goals`, `GET/PATCH/DELETE /goals/:id`, `POST /goals/:id/restore` |
-| Projects | Same pattern, plus `GET /goals/:id/projects` |
-| Milestones | `GET/POST /projects/:id/milestones`, `PATCH/DELETE /milestones/:id`, `POST /milestones/:id/complete` |
-| Tasks | `GET/POST /tasks` with filters, `GET/PATCH/DELETE /tasks/:id`, `POST /tasks/:id/complete`, `/reopen`, `/defer`, `/restore` |
-| Events | `GET /events?from=&to=`, `POST /events`, `PATCH/DELETE /events/:id` |
-| Daily plan | `GET /plans/:date`, `POST /plans/:date/generate`, `POST /plans/:date/accept`, `PATCH /plans/:date/items` (reorder, add, remove) |
-| Activity | `GET /activity` |
-| Progress | `GET /stats/summary?from=&to=`, `GET /goals/:id/progress` |
+| Goals | `GET/POST /goals`, `GET/PATCH/DELETE /goals/:id`, `POST /goals/:id/restore`, `GET /goals/:id/projects` |
+| Projects | `GET/POST /projects`, `GET/PATCH/DELETE /projects/:id`, `POST /projects/:id/restore` |
+| Milestones | `GET/POST /projects/:id/milestones`, `PUT /projects/:id/milestones/order`, `PATCH/DELETE /milestones/:id`, `POST /milestones/:id/complete`, `/reopen`, `/restore` |
+| Tasks | `GET /tasks?view=inbox\|upcoming\|open\|done&projectId=` (cursor pages), `POST /tasks`, `GET/PATCH/DELETE /tasks/:id`, `POST /tasks/:id/complete`, `/reopen`, `/defer`, `/restore` |
+| Calendar | `GET /events?from=&to=` (events, plus open tasks planned or due on those days), `POST /events`, `PATCH/DELETE /events/:id`, `POST /events/:id/restore` |
+| Daily plan | `GET /plans/:date`, `POST /plans/:date/generate`, `/accept`, `POST /plans/:date/items` (an existing task or a new title), `DELETE /plans/:date/items/:id`, `PUT /plans/:date/order` |
+| Activity | `GET /activity?goalId=&projectId=` (cursor pages) |
+| Statistics | `GET /stats/summary?from=&to=` |
+| Today | `GET /today` now also returns events, the plan, tasks needing attention that are not on it, and active goals |
+
+Rules worth knowing:
+
+- Deletes are reversible, return `{ id }`, and are undone by the matching `/restore`.
+- Orders are sent whole. If the list changed in the meantime the answer is 409 `stale_order`.
+- Only today's plan can be changed: any other date is 409 `plan_not_today`. Generating over an accepted plan is 409 `plan_already_accepted`.
+- Changing a finished task's status, or deferring it, is 409 `task_closed`; reopen it first.
+- Event times are sent and returned as the user's own wall-clock times. The server does the conversion.
 
 ### Phase 3
 

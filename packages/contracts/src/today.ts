@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { calendarDateSchema, timeOfDaySchema } from './common.js';
+import { planSchema } from './planning.js';
 import { weekdaySchema } from './settings.js';
+import { eventSchema, goalSchema, taskSchema } from './workspace.js';
 
 export const partOfDaySchema = z.enum(['morning', 'afternoon', 'evening', 'night']);
 export type PartOfDay = z.infer<typeof partOfDaySchema>;
@@ -18,5 +20,12 @@ export const todayResponseSchema = z.object({
   partOfDay: partOfDaySchema,
   timezone: z.string(),
   name: z.string(),
+  /** Today's events, all-day first, then by start time. */
+  events: z.array(eventSchema),
+  plan: planSchema.nullable(),
+  /** Open tasks that are overdue, due today or scheduled for today but not on the plan. */
+  notOnPlan: z.array(taskSchema),
+  /** Active goals, least recently touched first. */
+  goals: z.array(goalSchema),
 });
 export type TodayResponse = z.infer<typeof todayResponseSchema>;

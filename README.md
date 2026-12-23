@@ -4,7 +4,7 @@ An intelligent operating system for your personal life: a workspace for goals, p
 
 ## Status
 
-**Phase 1 (application foundation) is built and awaiting review.** You can sign up, confirm your timezone, see the Today screen, change settings and sign out. Goals, tasks, events and the assistant are not built yet.
+**Phase 2 (personal workspace) is built and awaiting review.** You can keep goals, projects, milestones, tasks and events, have a daily list proposed from them by fixed rules, work through it, and see what you planned against what you did. The assistant and everything else that uses AI are not built yet.
 
 Current state: [docs/progress/STATUS.md](docs/progress/STATUS.md)
 
@@ -44,7 +44,7 @@ pnpm db:migrate         # applies migrations to both and regenerates the Prisma 
 pnpm db:seed            # creates a demo account
 ```
 
-The seed creates `demo@orbit.local` with the password `orbit-demo-password` (a development-only account in your local database).
+The seed creates `demo@orbit.local` with the password `orbit-demo-password` (a development-only account in your local database) and a small example workspace. Running it again adds nothing.
 
 ### Using Docker instead of a local PostgreSQL
 

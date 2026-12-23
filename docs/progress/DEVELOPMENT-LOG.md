@@ -193,3 +193,43 @@ Listed in `KNOWN-ISSUES.md`. The main ones: the CI workflow has not run on GitHu
 - Committing the work (everything after `52130d4` is uncommitted).
 - A GitHub remote, so CI can run.
 - Phase 2.
+
+---
+
+## 2026-12-23 — Phase 2: personal workspace and domain model
+
+**Before starting.** The product owner had committed and pushed the Phase 0 amendments and Phase 1 (`cf2c259`) and asked to continue. The pushed history was scanned and contains no secrets or unintended files. CI ran on GitHub for the first time and passed every step, which also proves the setup from a fresh checkout. Phase 1 is therefore complete.
+
+**What was implemented**
+
+- Contracts, tables, services and endpoints for goals, projects, milestones, tasks and events, with an append-only activity history.
+- The daily plan: capacity from working hours and events, rule-based selection with reasons, a proposal that changes nothing until accepted, and a checklist that follows its tasks.
+- `GET /today` as one assembled answer, and counted statistics.
+- Screens for Today, Calendar, Tasks, Goals, a goal, a project and Insights; quick capture from the command bar; undo for every delete.
+- A realistic demo workspace in the seed.
+
+**Why these choices.** ADR-011, including what was left out of the Phase 0 design and why.
+
+**How it works.** A change goes to a service, which locks the row, applies the rule, writes the change and its history in one transaction, and lets planning update today's list in the same transaction. Screens read computed answers. After any change the web application refetches what is on screen.
+
+**Important files.** `apps/api/src/modules/workspace/tasks.service.ts`, `apps/api/src/modules/planning/rules.ts` and `planning.service.ts`, `apps/api/src/platform/time.ts`, `apps/web/src/lib/workspace.ts`, `apps/web/src/components/workspace/task-row.tsx`, `apps/web/src/app/(app)/today/`.
+
+**Database changes.** Migrations `20261223133218_workspace` (eight tables, enums, check constraints) and `20261223133423_task_project_cascade` (corrects a foreign key that would have conflicted with a check constraint when a project row is really removed, as in account deletion).
+
+**API changes.** See `05-API-DESIGN.md` §4, Phase 2.
+
+**AI-related decisions.** None; no AI code. The planning rules are the fallback Phase 4 will use, and every service is ready to be called by a tool.
+
+**Tests.** 100 unit and integration tests and 7 browser tests pass, with lint, types, formatting and the production build. The isolation suite was confirmed to fail when the user filter is removed. `pnpm db:reset`, never executed in Phase 1, was run against a throwaway database and works.
+
+**Found and fixed along the way**
+
+- An item taken off the plan would have counted as "planned and completed" if its task was finished later.
+- Two lock orders that could deadlock when a task was completed and taken off the plan at the same moment.
+- Responses enforced "end after start" on clock times, which is false for an event that spans the autumn clock change.
+- The Next.js development badge covered the Undo button. It is now off; errors still show.
+- Date validation accepted dates that do not exist, such as 30 February.
+
+**Known limitations.** `KNOWN-ISSUES.md`.
+
+**Outstanding.** Review of Phase 2; committing it; then Phase 3.

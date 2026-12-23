@@ -1,6 +1,6 @@
 # 13 — Deployment and infrastructure
 
-> **Status:** Partial. Local setup, database scripts, `docker-compose.yml` and the CI workflow file exist. The CI workflow has not run on GitHub yet (there is no remote). Nothing is deployed; production is Phase 9. **Last updated:** 2026-12-22
+> **Status:** Partial. Local setup, database scripts, `docker-compose.yml` and the CI workflow file exist. CI runs on GitHub on every push and passes. Nothing is deployed; production is Phase 9. **Last updated:** 2026-12-23
 
 ## 1. Local development
 
@@ -58,7 +58,7 @@ Environment variables, validated at start-up. Planned names:
 
 ## 3. Continuous integration (Phase 1)
 
-The workflow is `.github/workflows/ci.yml`. **It has been written but has never run**, because the repository has no GitHub remote yet; expect to fix small things on its first run. Every step it performs was run successfully on the development machine.
+The workflow is `.github/workflows/ci.yml`. It first ran, and passed, on 2026-12-23.
 
 GitHub Actions on every push and pull request:
 

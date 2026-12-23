@@ -24,3 +24,9 @@ export const PRIMARY_NAV: NavItem[] = [
 ];
 
 export const SETTINGS_NAV: NavItem = { href: '/settings', label: 'Settings', icon: Settings };
+
+/** Whether a destination is the current one. A project belongs under Goals. */
+export function isActive(pathname: string, href: string): boolean {
+  if (href === '/goals' && pathname.startsWith('/projects/')) return true;
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

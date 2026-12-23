@@ -27,7 +27,8 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>{children}</TooltipProvider>
-        <Toaster position="bottom-right" />
+        {/* Undo lives here, so messages stay long enough to act on, above the phone navigation. */}
+        <Toaster position="bottom-right" duration={8000} mobileOffset={{ bottom: 76 }} />
       </QueryClientProvider>
     </ThemeProvider>
   );

@@ -13,14 +13,17 @@ const API_URL = `http://localhost:${API_PORT}`;
 export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
-  fullyParallel: false,
-  workers: 1,
+  // Every test signs up its own user, so tests can share the database and run side by side.
+  fullyParallel: true,
+  workers: 2,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  timeout: 45_000,
+  expect: { timeout: 10_000 },
   use: {
+    // A click that cannot happen fails quickly instead of using up the whole test.
+    actionTimeout: 10_000,
     baseURL: WEB_URL,
     trace: 'retain-on-failure',
     // Pinned so the timezone the browser reports is predictable.

@@ -62,3 +62,31 @@ export function partOfDay(hour: number): PartOfDay {
   if (hour >= 17 && hour < 22) return 'evening';
   return 'night';
 }
+
+/** How far a timezone's clock is ahead of UTC at an instant, in milliseconds. */
+function offsetAt(instant: number, timezone: string): number {
+  const local = localMoment(new Date(instant), timezone);
+  const minute = Math.floor(instant / 60_000) * 60_000;
+  return Date.parse(`${local.date}T${local.time}:00Z`) - minute;
+}
+
+/**
+ * Converts a wall-clock time in a timezone to an instant: the reverse of `localMoment`.
+ *
+ * Twice a year that question has no single answer, so the choice is explicit:
+ *  - A time that happens twice (clocks go back) means the first occurrence.
+ *  - A time that never happens (clocks go forward) moves later by the size of the
+ *    gap: 01:30 on a day when 01:00 jumps to 02:00 becomes 02:30.
+ */
+export function localToInstant(date: CalendarDate, time: TimeOfDay, timezone: string): Date {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  const day = 86_400_000;
+  // The offsets in force on either side of any clock change near this time.
+  const before = wall - offsetAt(wall - day, timezone);
+  const after = wall - offsetAt(wall + day, timezone);
+
+  const matches = [before, after].filter(
+    (instant) => instant + offsetAt(instant, timezone) === wall,
+  );
+  return new Date(matches.length > 0 ? Math.min(...matches) : before);
+}

@@ -96,6 +96,45 @@ export async function signUp(
   return user;
 }
 
+export interface Client {
+  get: (path: string, status?: number) => Promise<any>;
+  post: (path: string, body?: object, status?: number) => Promise<any>;
+  patch: (path: string, body: object, status?: number) => Promise<any>;
+  put: (path: string, body: object, status?: number) => Promise<any>;
+  del: (path: string, status?: number) => Promise<any>;
+}
+
+/** Calls the API as a signed-in user, checks the status and returns the body. */
+export function as(testApp: TestApp, user: SignedInUser): Client {
+  const call = async (
+    method: 'get' | 'post' | 'patch' | 'put' | 'delete',
+    path: string,
+    body: object | undefined,
+    allowed: number[],
+  ) => {
+    const pending = testApp
+      .http()
+      [method](`/api/v1${path}`)
+      .set('Cookie', user.cookie)
+      .set('Origin', ORIGIN);
+    const response = await (body ? pending.send(body) : pending);
+    if (!allowed.includes(response.status)) {
+      throw new Error(
+        `${method.toUpperCase()} ${path}: expected ${allowed.join(' or ')}, got ` +
+          `${response.status} ${JSON.stringify(response.body)}`,
+      );
+    }
+    return response.body;
+  };
+  return {
+    get: (path, status = 200) => call('get', path, undefined, [status]),
+    post: (path, body, status) => call('post', path, body, status ? [status] : [200, 201]),
+    patch: (path, body, status = 200) => call('patch', path, body, [status]),
+    put: (path, body, status = 200) => call('put', path, body, [status]),
+    del: (path, status = 200) => call('delete', path, undefined, [status]),
+  };
+}
+
 /** Extracts `name=value` of the session cookie from a Set-Cookie header. */
 export function sessionCookie(setCookie: string | string[] | undefined): string {
   const headers = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];

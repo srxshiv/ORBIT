@@ -1,6 +1,6 @@
 # 03 — System architecture
 
-> **Status:** Designed in Phase 0 and approved on 2026-12-22. Being implemented from Phase 1; §11 lists what exists. **Last updated:** 2026-12-22
+> **Status:** Designed in Phase 0 and approved on 2026-12-22. Built through Phase 2; §11 lists what exists. **Last updated:** 2026-12-23
 
 ## 1. Shape of the system
 
@@ -166,7 +166,7 @@ Pinned exactly in each `package.json`; the lockfile is committed. The policy is 
 | Playwright | 1.66.1 | End-to-end tests |
 | Prettier | 3.10.3 | Formatting, whole repository |
 
-Not yet installed: BullMQ (Phase 4), the Anthropic SDK (Phase 3), the MCP SDK (Phase 7), Recharts (Phase 2).
+Not yet installed: BullMQ (Phase 4), the Anthropic SDK (Phase 3), the MCP SDK (Phase 7), Recharts (when a chart needs it; ADR-011).
 
 > **For whoever works on this next.** These versions are newer than most models' training data. Each application has its own `AGENTS.md` written by its framework's scaffold (`apps/api/AGENTS.md`, `apps/web/AGENTS.md`) pointing at current documentation; Next.js ships its documentation inside `node_modules/next/dist/docs/`. Read those before writing framework code.
 
@@ -198,7 +198,7 @@ With 8 GB of RAM, local development uses the native PostgreSQL. A `docker-compos
 
 No Redis, no queue, no vector extension, no containers required, no message bus, no microservices, no GraphQL, no state-management library beyond the query cache, no AI framework. Each is added when a phase needs it, with an ADR.
 
-## 11. What exists (end of Phase 1)
+## 11. What exists (end of Phase 2)
 
 ```
 apps/api/src/
@@ -213,12 +213,17 @@ apps/api/src/
                              request identifier, request logger
     context.ts               RequestContext { userId, actor }
     clock.ts                 Injectable clock
-    time.ts                  Instant → local date and time in a timezone
+    time.ts                  Instant ⇄ local date and time in a timezone
+    dates.ts                 Calendar date ⇄ database date
   modules/
     identity/                Better Auth, global guard, @Ctx, @Public, /me, settings
     audit/                   Audit log
     health/                  GET /health
-    today/                   GET /today
+    activity/                Append-only history; GET /activity
+    workspace/               Goals, projects, milestones, tasks, events; task observers
+    planning/                rules.ts (pure), the daily plan and checklist
+    insights/                GET /stats/summary; owns no tables
+    today/                   GET /today, assembled from the modules above
 apps/api/prisma/             Schema and migrations
 apps/api/scripts/            Database scripts; test-database launcher
 apps/api/test/               Integration tests
@@ -229,20 +234,23 @@ apps/web/src/
     (auth)/sign-in, (auth)/sign-up
     onboarding/
     (app)/layout.tsx         The session gate and the shell
-    (app)/today, calendar, tasks, goals, insights, settings
+    (app)/today, calendar, tasks, goals, goals/[id], projects/[id], insights, settings
   components/
     ui/                      shadcn/ui components, as generated
-    patterns/                Page header, section, empty state, keyboard hint, native select
+    patterns/                Page header, section, empty state, form dialog, quick add, …
+    workspace/               Task row, editors for each record, event list, progress
     shell/                   Sidebar, mobile navigation, command bar, assistant panel
     settings/                Settings sections
   lib/
     api.ts                   The API client
     auth-client.ts           Better Auth browser client
     me.tsx                   Current user and settings (TanStack Query)
+    workspace.ts             Every workspace query and change
+    dates.ts                 Formatting calendar dates and events
     server/session.ts        Server-side session lookup through the API
 apps/web/e2e/                Playwright tests
 
-packages/contracts/src/      common, settings, identity, today
+packages/contracts/src/      common, settings, identity, workspace, planning, insights, today
 ```
 
-Modules from §4 that exist: `platform`, `identity`, `audit`, plus `health` and a first `today`. Everything else in §4 is still design.
+Modules from §4 that exist: `platform`, `identity`, `audit`, `activity`, `workspace`, `planning` (rules only), plus `health`, `today` and `insights`. Everything else in §4 is still design.

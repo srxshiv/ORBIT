@@ -6,14 +6,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Kbd } from '@/components/patterns/kbd';
 import { useMe } from '@/lib/me';
-import { type NavItem, PRIMARY_NAV, SETTINGS_NAV } from './nav';
+import { isActive, type NavItem, PRIMARY_NAV, SETTINGS_NAV } from './nav';
 import { OrbitMark } from './orbit-mark';
 import { useShell } from './shell-context';
 import { useSignOut } from './use-sign-out';
-
-function isActive(pathname: string, href: string): boolean {
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 
 function NavLink({ item, pathname }: { item: NavItem; pathname: string }) {
   const active = isActive(pathname, item.href);

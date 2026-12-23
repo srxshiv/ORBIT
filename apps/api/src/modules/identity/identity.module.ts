@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { auth } from './auth.js';
+import { LocalTimeService } from './local-time.service.js';
 import { MeController } from './me.controller.js';
 import { SettingsService } from './settings.service.js';
 import { UsersService } from './users.service.js';
@@ -16,7 +17,7 @@ import { UsersService } from './users.service.js';
 @Module({
   imports: [AuthModule.forRoot({ auth })],
   controllers: [MeController],
-  providers: [UsersService, SettingsService],
-  exports: [UsersService, SettingsService],
+  providers: [UsersService, SettingsService, LocalTimeService],
+  exports: [UsersService, SettingsService, LocalTimeService],
 })
 export class IdentityModule {}

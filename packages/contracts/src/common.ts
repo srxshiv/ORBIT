@@ -6,7 +6,12 @@ import { z } from 'zod';
  */
 export const calendarDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format');
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format')
+  .refine((value) => {
+    // Rejects dates that do not exist: JavaScript would roll 30 February over to March.
+    const parsed = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
+  }, 'That date does not exist');
 export type CalendarDate = z.infer<typeof calendarDateSchema>;
 
 /** A wall-clock time of day in 24-hour `HH:MM`, interpreted in the user's timezone. */
@@ -51,3 +56,7 @@ export const healthResponseSchema = z.object({
   version: z.string(),
 });
 export type HealthResponse = z.infer<typeof healthResponseSchema>;
+
+/** Returned by every delete. Deletion is reversible: the matching `/restore` undoes it. */
+export const deletedSchema = z.object({ id: z.uuid() });
+export type Deleted = z.infer<typeof deletedSchema>;

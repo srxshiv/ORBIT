@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { Search, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { PRIMARY_NAV, SETTINGS_NAV } from './nav';
+import { isActive, PRIMARY_NAV, SETTINGS_NAV } from './nav';
 import { OrbitMark } from './orbit-mark';
 import { useShell } from './shell-context';
 
@@ -41,14 +41,14 @@ export function MobileTopBar() {
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const items = [...PRIMARY_NAV.slice(0, 4), SETTINGS_NAV];
+  const items = [...PRIMARY_NAV, SETTINGS_NAV];
   return (
     <nav
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active = isActive(pathname, item.href);
         return (
           <Link
             key={item.href}
